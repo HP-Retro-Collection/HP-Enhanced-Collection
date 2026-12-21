@@ -166,6 +166,8 @@ Vous trouverez donc le code complet des logiciels libres que nous avons modifié
 
 Un formulaire vous guide, dans la langue de votre choix parmi les six. Ne joignez jamais de jeu ni de BIOS, et vérifiez que vos captures ne montrent ni votre nom, ni vos dossiers personnels.
 
+Pour une question, une idée ou simplement l'envie d'échanger, préférez l'[espace de discussion](../../discussions) : toutes les langues y sont les bienvenues.
+
 ## Merci
 
 Rien de tout cela n'existerait sans les équipes de RetroArch, Dolphin, GooseStation et DuckStation, PCSX2, PPSSPP, RPCS3, xemu, Xenia et xenia-kinect2, mGBA, melonDS, FreeJ2ME-Plus, Ruffle, VideoLAN, OpenKinect, PS Move API, 7-Zip et Python, ni sans les personnes qui tiennent les bases Redump et No-Intro, ni sans les auteurs de mods qui font vivre ces jeux depuis vingt ans.

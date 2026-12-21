@@ -1,1 +1,5 @@
 blank_issues_enabled: false
+contact_links:
+  - name: "Discussions"
+    url: https://github.com/HP-Retro-Collection/HP-Enhanced-Collection/discussions
+    about: "Question, idée · Question, idea · Domanda, idea · Pregunta, idea · Frage, Idee · Pergunta, ideia"

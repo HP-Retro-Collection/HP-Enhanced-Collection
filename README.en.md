@@ -166,6 +166,8 @@ You will therefore find the complete code of the free programs we modified (Goos
 
 A form guides you, in whichever of the six languages you prefer. Never attach a game or a BIOS, and check that your screenshots show neither your name nor your personal folders.
 
+For a question, an idea or simply a chat, please use the [discussion area](../../discussions) instead: every language is welcome there.
+
 ## Thank you
 
 None of this would exist without the teams behind RetroArch, Dolphin, GooseStation and DuckStation, PCSX2, PPSSPP, RPCS3, xemu, Xenia and xenia-kinect2, mGBA, melonDS, FreeJ2ME-Plus, Ruffle, VideoLAN, OpenKinect, PS Move API, 7-Zip and Python, nor without the people who maintain the Redump and No-Intro databases, nor without the mod authors who have kept these games alive for twenty years.

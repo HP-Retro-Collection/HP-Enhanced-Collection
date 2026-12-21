@@ -166,6 +166,8 @@ Sie finden hier also den vollständigen Code der freien Programme, die wir geän
 
 Ein Formular führt Sie durch die Meldung, in einer der sechs Sprachen Ihrer Wahl. Hängen Sie niemals Spiele oder BIOS-Dateien an und achten Sie darauf, dass Ihre Bildschirmfotos weder Ihren Namen noch Ihre persönlichen Ordner zeigen.
 
+Für eine Frage, eine Idee oder einfach zum Austausch nutzen Sie bitte den [Diskussionsbereich](../../discussions): Dort ist jede Sprache willkommen.
+
 ## Danke
 
 Nichts davon gäbe es ohne die Teams von RetroArch, Dolphin, GooseStation und DuckStation, PCSX2, PPSSPP, RPCS3, xemu, Xenia und xenia-kinect2, mGBA, melonDS, FreeJ2ME-Plus, Ruffle, VideoLAN, OpenKinect, PS Move API, 7-Zip und Python, ohne die Menschen, die die Datenbanken Redump und No-Intro pflegen, und ohne die Mod-Autoren, die diese Spiele seit zwanzig Jahren am Leben erhalten.
