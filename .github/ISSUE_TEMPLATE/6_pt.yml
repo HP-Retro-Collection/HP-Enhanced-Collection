@@ -10,6 +10,7 @@ body:
     attributes:
       label: "Módulo que não funcionava"
       options:
+        - "— A escolher —"
         - "Accio (instalação de um jogo, de um mod ou de um pacote)"
         - "Depulso (desinstalação)"
         - "Agente DVD (disco lido por outro PC)"
@@ -29,6 +30,7 @@ body:
     attributes:
       label: "Plataforma"
       options:
+        - "— A escolher —"
         - "O próprio launcher"
         - "PC (Windows)"
         - "PlayStation 1"
@@ -57,6 +59,7 @@ body:
     attributes:
       label: "Versão do Windows"
       options:
+        - "— A escolher —"
         - "Windows 11"
         - "Windows 10"
     validations:
