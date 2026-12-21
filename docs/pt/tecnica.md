@@ -36,7 +36,7 @@ As alterações estão descritas em [Fontes dos programas modificados](fontes.md
 
 O Accio instala o jogo a partir da sua cópia e depois coloca os nossos motores no lugar dos programas originais. Estes são postos de parte, nunca apagados.
 
-**Renderização.** Um mesmo núcleo gráfico DirectX 11 serve os três jogos. Fala diretamente com a placa gráfica, sem tradutor intermédio.
+**Renderização.** Um mesmo núcleo gráfico DirectX 11 serve os três jogos. Fala diretamente com a placa gráfica, sem tradutor intermédio. Para os dois primeiros jogos, partiu do [renderizador Direct3D 9 de Chris Dohnal](https://www.cwdohnal.com/utglr/) para Unreal Tournament, por sua vez derivado do renderizador OpenGL de Daniel Vogel e da Epic Games; portámo-lo para DirectX 11 e ampliámo-lo.
 
 | Melhoria | O que faz | Predefinição |
 |---|---|---|
@@ -56,14 +56,14 @@ Outros ganhos são permanentes: antisserrilhamento 8×, folhagem e cabelos suavi
 
 **Defeitos de origem corrigidos.**
 
-| Jogo | Defeito |
-|---|---|
-| Primeiro | Mrs. Norris presa contra a estante: o salto era curto por um triz |
-| Segundo | Bloco Mágico que não cai da lareira, no nível do Goyle |
-| Segundo | Contador de segredos parado em 3 de 4 no nível que leva à Câmara |
-| Segundo | Mira impossível depois de certas cenas, porque a câmara continuava presa |
-| Terceiro | Contador da biblioteca que mostra passagens secretas inexistentes |
-| Terceiro | Contador das corridas de hipogrifo mal colocado num ecrã panorâmico |
+| Jogo | Defeito | Causa |
+|---|---|---|
+| Primeiro | Mrs. Norris presa contra a estante | O salto passava o móvel apenas por um triz; assim que falhava, caminhava contra ele sem parar |
+| Segundo | Bloco Mágico que não cai da lareira, no nível do Goyle | Ao chegar à beira, o bloco esbarrava na aresta do chão sobre o qual deslizava; o motor tomava-a por uma parede |
+| Segundo | Contador de segredos parado em 3 de 4 no nível que leva à Câmara | Duas alcovas abrem-se com Lumos, mas o marcador de uma estava desativado: nunca era contada |
+| Segundo | Mira impossível depois de certas cenas, porque a câmara continuava presa | Uma definição da câmara que a cena deixava ativa; a mira partia então sempre do mesmo ponto |
+| Terceiro | Contador da biblioteca que mostra passagens secretas inexistentes | Quatro marcadores dos jardins, copiados com o cenário da cena de abertura, eram contados |
+| Terceiro | Contador das corridas de hipogrifo mal colocado num ecrã panorâmico | A sua altura era calculada a partir da largura do ecrã |
 
 ## Jogos suportados a título experimental
 

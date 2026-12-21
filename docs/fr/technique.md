@@ -36,7 +36,7 @@ Les modifications sont décrites dans [Sources des programmes modifiés](sources
 
 Accio installe le jeu depuis votre copie, puis pose nos moteurs à la place des programmes d'origine. Ceux-ci sont mis de côté, jamais supprimés.
 
-**Rendu.** Un même cœur graphique DirectX 11 sert aux trois jeux. Il parle directement à la carte graphique, sans traducteur intermédiaire.
+**Rendu.** Un même cœur graphique DirectX 11 sert aux trois jeux. Il parle directement à la carte graphique, sans traducteur intermédiaire. Pour les deux premiers jeux, il est parti du [rendu Direct3D 9 de Chris Dohnal](https://www.cwdohnal.com/utglr/) pour Unreal Tournament, lui-même issu du rendu OpenGL de Daniel Vogel et d'Epic Games ; nous l'avons porté sous DirectX 11 et étendu.
 
 | Amélioration | Ce qu'elle fait | Par défaut |
 |---|---|---|
@@ -56,14 +56,14 @@ D'autres gains sont permanents : anticrénelage 8×, feuillages et cheveux liss�
 
 **Défauts d'origine corrigés.**
 
-| Jeu | Défaut |
-|---|---|
-| Premier | Miss Teigne coincée contre la bibliothèque : son saut était trop court d'un cheveu |
-| Deuxième | Magibloc qui ne tombe pas de la cheminée, dans le niveau de Goyle |
-| Deuxième | Compteur de secrets bloqué à 3 sur 4 dans le niveau qui mène à la Chambre |
-| Deuxième | Visée impossible après certaines cinématiques, la caméra restant accrochée |
-| Troisième | Compteur de la bibliothèque qui affiche des passages secrets inexistants |
-| Troisième | Compteur des courses d'hippogriffe mal placé sur un écran large |
+| Jeu | Défaut | Cause |
+|---|---|---|
+| Premier | Miss Teigne coincée contre la bibliothèque | Son saut ne dépassait le meuble que d'un cheveu ; dès qu'elle le ratait, elle marchait contre lui sans fin |
+| Deuxième | Magibloc qui ne tombe pas de la cheminée, dans le niveau de Goyle | Arrivé au bord, le bloc butait contre l'arête du sol sur lequel il glissait ; le moteur le prenait pour un mur |
+| Deuxième | Compteur de secrets bloqué à 3 sur 4 dans le niveau qui mène à la Chambre | Deux alcôves s'ouvrent au Lumos, mais le marqueur de l'une était désactivé : elle n'était jamais comptée |
+| Deuxième | Visée impossible après certaines cinématiques, la caméra restant accrochée | Un réglage de caméra laissé actif par la cinématique ; la visée partait alors toujours du même point |
+| Troisième | Compteur de la bibliothèque qui affiche des passages secrets inexistants | Quatre marqueurs du parc, copiés avec le décor de la cinématique d'ouverture, étaient comptés |
+| Troisième | Compteur des courses d'hippogriffe mal placé sur un écran large | Sa hauteur était calculée d'après la largeur de l'écran |
 
 ## Jeux pris en charge à titre expérimental
 

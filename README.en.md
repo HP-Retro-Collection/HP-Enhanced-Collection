@@ -152,7 +152,7 @@ You need **64-bit Windows 10 or 11** and about **5 GB** for the launcher, not co
 
 ## Transparency
 
-All our sources are published here, with two exceptions for now: **the launcher itself** and **the three replacement engines**.
+All our sources are published here, with two exceptions: **the launcher itself** and **the three replacement engines**. Those engines build on the ones in the original games, whose rights do not belong to us: their sources cannot be published.
 
 You will therefore find the complete code of the free programs we modified (GooseStation, RPCS3, Xenia, RetroArch's Dolphin core, Ruffle, FreeJ2ME-Plus and VLC's DVD module), as well as that of our own tools: DVD import and playback, Bluetooth, drivers, archives.
 
@@ -171,6 +171,8 @@ For a question, an idea or simply a chat, please use the [discussion area](../..
 ## Thank you
 
 None of this would exist without the teams behind RetroArch, Dolphin, GooseStation and DuckStation, PCSX2, PPSSPP, RPCS3, xemu, Xenia and xenia-kinect2, mGBA, melonDS, FreeJ2ME-Plus, Ruffle, VideoLAN, OpenKinect, PS Move API, 7-Zip and Python, nor without the people who maintain the Redump and No-Intro databases, nor without the mod authors who have kept these games alive for twenty years.
+
+Thanks also to Chris Dohnal and Daniel Vogel: their [renderer for Unreal Tournament](https://www.cwdohnal.com/utglr/), whose sources are public, was the starting point for that of our first two engines.
 
 ## Legal notice
 

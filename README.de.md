@@ -152,7 +152,7 @@ Benötigt werden **Windows 10 oder 11 in 64 Bit** und rund **5 GB** für den Lau
 
 ## Transparenz
 
-Unser gesamter Quellcode wird hier veröffentlicht, mit vorerst zwei Ausnahmen: **dem Launcher selbst** und **den drei Ersatz-Engines**.
+Unser gesamter Quellcode wird hier veröffentlicht, mit zwei Ausnahmen: **dem Launcher selbst** und **den drei Ersatz-Engines**. Diese Engines bauen auf denen der Originalspiele auf, deren Rechte nicht bei uns liegen: Ihr Quellcode kann nicht veröffentlicht werden.
 
 Sie finden hier also den vollständigen Code der freien Programme, die wir geändert haben (GooseStation, RPCS3, Xenia, der Dolphin-Core von RetroArch, Ruffle, FreeJ2ME-Plus und das DVD-Modul von VLC), und auch den unserer eigenen Werkzeuge: Import und Wiedergabe der DVDs, Bluetooth, Treiber, Archive.
 
@@ -171,6 +171,8 @@ Für eine Frage, eine Idee oder einfach zum Austausch nutzen Sie bitte den [Disk
 ## Danke
 
 Nichts davon gäbe es ohne die Teams von RetroArch, Dolphin, GooseStation und DuckStation, PCSX2, PPSSPP, RPCS3, xemu, Xenia und xenia-kinect2, mGBA, melonDS, FreeJ2ME-Plus, Ruffle, VideoLAN, OpenKinect, PS Move API, 7-Zip und Python, ohne die Menschen, die die Datenbanken Redump und No-Intro pflegen, und ohne die Mod-Autoren, die diese Spiele seit zwanzig Jahren am Leben erhalten.
+
+Dank gilt auch Chris Dohnal und Daniel Vogel: Ihr [Renderer für Unreal Tournament](https://www.cwdohnal.com/utglr/), dessen Quellcode öffentlich ist, war der Ausgangspunkt für den unserer ersten beiden Engines.
 
 ## Rechtlicher Hinweis
 

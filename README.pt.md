@@ -152,7 +152,7 @@ Na primeiríssima abertura, o antivírus do Windows lê todo o ficheiro de insta
 
 ## Transparência
 
-Todas as nossas fontes são publicadas aqui, com duas exceções por enquanto: **o próprio launcher** e **os três motores de substituição**.
+Todas as nossas fontes são publicadas aqui, com duas exceções: **o próprio launcher** e **os três motores de substituição**. Estes motores baseiam-se nos dos jogos originais, cujos direitos não nos pertencem: as suas fontes não podem ser publicadas.
 
 Encontrará, portanto, o código completo dos programas livres que modificámos (GooseStation, RPCS3, Xenia, o núcleo Dolphin do RetroArch, Ruffle, FreeJ2ME-Plus e o módulo DVD do VLC), mas também o das nossas próprias ferramentas: importação e leitura dos DVD, Bluetooth, controladores, ficheiros comprimidos.
 
@@ -171,6 +171,8 @@ Para uma pergunta, uma ideia ou simplesmente para conversar, prefira o [espaço 
 ## Obrigado
 
 Nada disto existiria sem as equipas do RetroArch, Dolphin, GooseStation e DuckStation, PCSX2, PPSSPP, RPCS3, xemu, Xenia e xenia-kinect2, mGBA, melonDS, FreeJ2ME-Plus, Ruffle, VideoLAN, OpenKinect, PS Move API, 7-Zip e Python, nem sem as pessoas que mantêm as bases Redump e No-Intro, nem sem os autores de mods que mantêm estes jogos vivos há vinte anos.
+
+Obrigado também a Chris Dohnal e a Daniel Vogel: o seu [renderizador para Unreal Tournament](https://www.cwdohnal.com/utglr/), cujas fontes são públicas, foi o ponto de partida para o dos nossos dois primeiros motores.
 
 ## Aviso legal
 

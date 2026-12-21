@@ -36,7 +36,7 @@ Le modifiche sono descritte in [Sorgenti dei programmi modificati](sorgenti.md).
 
 Accio installa il gioco dalla sua copia, poi mette i nostri motori al posto dei programmi originali. Questi vengono messi da parte, mai cancellati.
 
-**Rendering.** Uno stesso nucleo grafico DirectX 11 serve i tre giochi. Dialoga direttamente con la scheda grafica, senza traduttori intermedi.
+**Rendering.** Uno stesso nucleo grafico DirectX 11 serve i tre giochi. Dialoga direttamente con la scheda grafica, senza traduttori intermedi. Per i primi due giochi è partito dal [renderer Direct3D 9 di Chris Dohnal](https://www.cwdohnal.com/utglr/) per Unreal Tournament, a sua volta derivato dal renderer OpenGL di Daniel Vogel e di Epic Games; lo abbiamo portato su DirectX 11 e ampliato.
 
 | Miglioramento | Che cosa fa | Impostazione iniziale |
 |---|---|---|
@@ -56,14 +56,14 @@ Altri vantaggi sono permanenti: anti-aliasing 8×, fogliame e capelli levigati, 
 
 **Difetti originali corretti.**
 
-| Gioco | Difetto |
-|---|---|
-| Primo | Mrs Purr incastrata contro la libreria: il suo salto era troppo corto di un soffio |
-| Secondo | Blocco Magico che non cade dal camino, nel livello di Goyle |
-| Secondo | Contatore dei segreti fermo a 3 su 4 nel livello che porta alla Camera |
-| Secondo | Mira impossibile dopo alcune sequenze filmate, perché la telecamera restava agganciata |
-| Terzo | Contatore della biblioteca che mostra passaggi segreti inesistenti |
-| Terzo | Contatore delle corse con l'ippogrifo mal posizionato su uno schermo panoramico |
+| Gioco | Difetto | Causa |
+|---|---|---|
+| Primo | Mrs Purr incastrata contro la libreria | Il suo salto superava il mobile solo di un soffio; appena lo mancava, continuava a camminarci contro all'infinito |
+| Secondo | Blocco Magico che non cade dal camino, nel livello di Goyle | Arrivato al bordo, il blocco urtava lo spigolo del pavimento su cui scivolava; il motore lo scambiava per un muro |
+| Secondo | Contatore dei segreti fermo a 3 su 4 nel livello che porta alla Camera | Due nicchie si aprono con Lumos, ma il segnalino di una era disattivato: non veniva mai contata |
+| Secondo | Mira impossibile dopo alcune sequenze filmate, perché la telecamera restava agganciata | Un'impostazione della telecamera lasciata attiva dalla sequenza; la mira partiva allora sempre dallo stesso punto |
+| Terzo | Contatore della biblioteca che mostra passaggi segreti inesistenti | Venivano contati quattro segnalini del parco, copiati insieme alla scenografia della sequenza iniziale |
+| Terzo | Contatore delle corse con l'ippogrifo mal posizionato su uno schermo panoramico | La sua altezza era calcolata in base alla larghezza dello schermo |
 
 ## Giochi supportati in via sperimentale
 

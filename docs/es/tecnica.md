@@ -36,7 +36,7 @@ Los cambios se describen en [Fuentes de los programas modificados](fuentes.md).
 
 Accio instala el juego desde su copia y después coloca nuestros motores en lugar de los programas originales. Estos se apartan, nunca se borran.
 
-**Renderizado.** Un mismo núcleo gráfico DirectX 11 sirve a los tres juegos. Habla directamente con la tarjeta gráfica, sin traductor intermedio.
+**Renderizado.** Un mismo núcleo gráfico DirectX 11 sirve a los tres juegos. Habla directamente con la tarjeta gráfica, sin traductor intermedio. Para los dos primeros juegos, partió del [renderizador Direct3D 9 de Chris Dohnal](https://www.cwdohnal.com/utglr/) para Unreal Tournament, derivado a su vez del renderizador OpenGL de Daniel Vogel y Epic Games; lo hemos llevado a DirectX 11 y ampliado.
 
 | Mejora | Qué hace | Por defecto |
 |---|---|---|
@@ -56,14 +56,14 @@ Otras ventajas son permanentes: antialiasing 8×, follaje y cabello suavizados, 
 
 **Defectos originales corregidos.**
 
-| Juego | Defecto |
-|---|---|
-| Primero | La Señora Norris atascada contra la librería: a su salto le faltaba un pelo |
-| Segundo | Bloque Mágico que no cae de la chimenea, en el nivel de Goyle |
-| Segundo | Contador de secretos parado en 3 de 4 en el nivel que lleva a la Cámara |
-| Segundo | Imposible apuntar tras ciertas escenas, porque la cámara seguía enganchada |
-| Tercero | Contador de la biblioteca que muestra pasadizos secretos inexistentes |
-| Tercero | Contador de las carreras de hipogrifo mal situado en una pantalla panorámica |
+| Juego | Defecto | Causa |
+|---|---|---|
+| Primero | La Señora Norris atascada contra la librería | Su salto superaba el mueble solo por un pelo; en cuanto fallaba, caminaba contra él sin fin |
+| Segundo | Bloque Mágico que no cae de la chimenea, en el nivel de Goyle | Al llegar al borde, el bloque chocaba con la arista del suelo por el que se deslizaba; el motor la tomaba por una pared |
+| Segundo | Contador de secretos parado en 3 de 4 en el nivel que lleva a la Cámara | Dos huecos se abren con Lumos, pero el marcador de uno estaba desactivado: nunca se contaba |
+| Segundo | Imposible apuntar tras ciertas escenas, porque la cámara seguía enganchada | Un ajuste de cámara que la escena dejaba activo; la puntería partía entonces siempre del mismo punto |
+| Tercero | Contador de la biblioteca que muestra pasadizos secretos inexistentes | Se contaban cuatro marcadores de los jardines, copiados junto con el decorado de la escena inicial |
+| Tercero | Contador de las carreras de hipogrifo mal situado en una pantalla panorámica | Su altura se calculaba a partir de la anchura de la pantalla |
 
 ## Juegos compatibles de forma experimental
 

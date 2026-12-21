@@ -36,7 +36,7 @@ Die Änderungen sind unter [Quellcode der geänderten Programme](quellcode.md) b
 
 Accio installiert das Spiel aus Ihrer Kopie und setzt dann unsere Engines an die Stelle der Originalprogramme. Diese werden beiseitegelegt, nie gelöscht.
 
-**Darstellung.** Ein und derselbe DirectX-11-Grafikkern bedient alle drei Spiele. Er spricht direkt mit der Grafikkarte, ohne Übersetzer dazwischen.
+**Darstellung.** Ein und derselbe DirectX-11-Grafikkern bedient alle drei Spiele. Er spricht direkt mit der Grafikkarte, ohne Übersetzer dazwischen. Bei den ersten beiden Spielen ging er vom [Direct3D-9-Renderer von Chris Dohnal](https://www.cwdohnal.com/utglr/) für Unreal Tournament aus, der seinerseits auf dem OpenGL-Renderer von Daniel Vogel und Epic Games beruht; wir haben ihn auf DirectX 11 portiert und erweitert.
 
 | Verbesserung | Was sie bewirkt | Voreinstellung |
 |---|---|---|
@@ -56,14 +56,14 @@ Weitere Verbesserungen sind dauerhaft aktiv: 8-fache Kantenglättung, geglättet
 
 **Behobene Fehler des Originals.**
 
-| Spiel | Fehler |
-|---|---|
-| Erstes | Mrs Norris hängt am Bücherregal fest: Ihr Sprung war um Haaresbreite zu kurz |
-| Zweites | Zauberblock, der im Goyle-Level nicht aus dem Kamin fällt |
-| Zweites | Geheimnis-Zähler, der im Level zur Kammer bei 3 von 4 stehen bleibt |
-| Zweites | Zielen nach bestimmten Zwischensequenzen unmöglich, weil die Kamera hängen blieb |
-| Drittes | Zähler der Bibliothek, der nicht vorhandene Geheimgänge anzeigt |
-| Drittes | Zähler der Hippogreif-Rennen, der auf einem Breitbildschirm falsch sitzt |
+| Spiel | Fehler | Ursache |
+|---|---|---|
+| Erstes | Mrs Norris hängt am Bücherregal fest | Ihr Sprung reichte nur um Haaresbreite über das Möbelstück; verfehlte sie ihn, lief sie endlos dagegen |
+| Zweites | Zauberblock, der im Goyle-Level nicht aus dem Kamin fällt | Am Rand blieb der Block an der Kante des Bodens hängen, über den er glitt; die Engine hielt sie für eine Wand |
+| Zweites | Geheimnis-Zähler, der im Level zur Kammer bei 3 von 4 stehen bleibt | Zwei Nischen öffnen sich mit Lumos, doch die Markierung der einen war abgeschaltet: Sie wurde nie gezählt |
+| Zweites | Zielen nach bestimmten Zwischensequenzen unmöglich, weil die Kamera hängen blieb | Eine Kameraeinstellung, die die Zwischensequenz aktiv ließ; das Zielen ging dann stets vom selben Punkt aus |
+| Drittes | Zähler der Bibliothek, der nicht vorhandene Geheimgänge anzeigt | Vier Markierungen vom Schlossgelände, mit der Kulisse der Eröffnungssequenz kopiert, wurden mitgezählt |
+| Drittes | Zähler der Hippogreif-Rennen, der auf einem Breitbildschirm falsch sitzt | Seine Höhe wurde aus der Breite des Bildschirms berechnet |
 
 ## Experimentell unterstützte Spiele
 

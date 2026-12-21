@@ -152,7 +152,7 @@ Hace falta **Windows 10 u 11 de 64 bits** y unos **5 GB** para el launcher, sin 
 
 ## Transparencia
 
-Todas nuestras fuentes se publican aquí, con dos excepciones por el momento: **el propio launcher** y **los tres motores de sustitución**.
+Todas nuestras fuentes se publican aquí, con dos excepciones: **el propio launcher** y **los tres motores de sustitución**. Estos motores se apoyan en los de los juegos originales, cuyos derechos no nos pertenecen: sus fuentes no pueden publicarse.
 
 Encontrará, por tanto, el código completo de los programas libres que hemos modificado (GooseStation, RPCS3, Xenia, el núcleo Dolphin de RetroArch, Ruffle, FreeJ2ME-Plus y el módulo DVD de VLC), y también el de nuestras propias herramientas: importación y lectura de los DVD, Bluetooth, controladores, archivos comprimidos.
 
@@ -171,6 +171,8 @@ Para una pregunta, una idea o simplemente para charlar, utilice mejor el [espaci
 ## Gracias
 
 Nada de esto existiría sin los equipos de RetroArch, Dolphin, GooseStation y DuckStation, PCSX2, PPSSPP, RPCS3, xemu, Xenia y xenia-kinect2, mGBA, melonDS, FreeJ2ME-Plus, Ruffle, VideoLAN, OpenKinect, PS Move API, 7-Zip y Python, ni sin las personas que mantienen las bases Redump y No-Intro, ni sin los autores de mods que mantienen vivos estos juegos desde hace veinte años.
+
+Gracias también a Chris Dohnal y a Daniel Vogel: su [renderizador para Unreal Tournament](https://www.cwdohnal.com/utglr/), cuyas fuentes son públicas, fue el punto de partida del de nuestros dos primeros motores.
 
 ## Aviso legal
 
