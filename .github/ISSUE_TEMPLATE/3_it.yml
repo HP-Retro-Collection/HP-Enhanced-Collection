@@ -1,0 +1,96 @@
+name: "Italiano — Segnalare un problema"
+description: "Un gioco o il launcher non si comporta come previsto"
+labels: ["it"]
+body:
+  - type: markdown
+    attributes:
+      value: "Grazie per l'aiuto! Descriva un solo problema per segnalazione."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Modulo che non funzionava"
+      options:
+        - "Accio (installazione di un gioco, di una mod o di un pacchetto)"
+        - "Depulso (disinstallazione)"
+        - "Agente DVD (disco letto da un altro PC)"
+        - "Un gioco in particolare"
+        - "Una piattaforma in particolare"
+        - "Controller e accessori"
+        - "Installazione o primo avvio del launcher"
+        - "Altro"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Gioco interessato, se ce n'è uno"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Piattaforma"
+      options:
+        - "Il launcher stesso"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Versione del launcher"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Versione di Windows"
+      options:
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "Il suo PC: processore, scheda grafica, memoria"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Impostazioni modificate nel launcher"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Che cosa succede"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "Che cosa ha fatto subito prima"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Schermata ed eventuale messaggio di errore"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Prima di inviare"
+      options:
+        - label: "Non allego giochi né BIOS, né link per scaricarne."
+          required: true
+        - label: "Ho riletto il messaggio e le schermate: non mostrano né il mio nome né le mie cartelle personali."
+          required: true

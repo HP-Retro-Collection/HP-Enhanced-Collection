@@ -1,0 +1,96 @@
+name: "English — Report a problem"
+description: "A game or the launcher does not behave as expected"
+labels: ["en"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you for your help! Please describe only one problem per report."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Module that was not working"
+      options:
+        - "Accio (installing a game, a mod or a pack)"
+        - "Depulso (uninstalling)"
+        - "DVD agent (disc read by another PC)"
+        - "A particular game"
+        - "A particular platform"
+        - "Controllers and accessories"
+        - "Installation or first start of the launcher"
+        - "Other"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Game concerned, if any"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Platform"
+      options:
+        - "The launcher itself"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Launcher version"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Windows version"
+      options:
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "Your PC: processor, graphics card, memory"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Settings changed in the launcher"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "What happens"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "What you did just before"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Screenshot and error message, if any"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Before sending"
+      options:
+        - label: "I am not attaching any game or BIOS, nor any link to download one."
+          required: true
+        - label: "I have checked my message and screenshots: they show neither my name nor my personal folders."
+          required: true

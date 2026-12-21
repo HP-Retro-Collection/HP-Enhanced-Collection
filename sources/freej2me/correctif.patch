@@ -1,0 +1,25 @@
+diff --git a/src/libretro/freej2me_libretro.c b/src/libretro/freej2me_libretro.c
+index 0d07626..38ff48f 100644
+--- a/src/libretro/freej2me_libretro.c
++++ b/src/libretro/freej2me_libretro.c
+@@ -1667,7 +1667,7 @@ bool javaOpen(char *cmd, char **params)
+ 		if (params[i] != NULL)
+ 		{
+ 			// Append a space and then the parameter
+-			snprintf(cmdWin + strlen(cmdWin), PATH_MAX_LENGTH - strlen(cmdWin), " %s", params[i]);
++			snprintf(cmdWin + strlen(cmdWin), PATH_MAX_LENGTH - strlen(cmdWin), " \"%s\"", params[i]); // HPEC
+ 		}
+ 	}
+ 
+diff --git a/src/org/recompile/mobile/PlatformPlayer.java b/src/org/recompile/mobile/PlatformPlayer.java
+index e910ac1..0b8bd5e 100644
+--- a/src/org/recompile/mobile/PlatformPlayer.java
++++ b/src/org/recompile/mobile/PlatformPlayer.java
+@@ -292,6 +292,7 @@ public class PlatformPlayer implements Player
+ 			kddiListeners = new Vector<com.kddi.media.MediaEventListener>();
+ 			controls = new Control[3];
+ 		}
++		player.setPlatform(this); // HPEC
+ 	}
+ 
+ 	// Called by the players when they transition into STARTED.

@@ -1,0 +1,842 @@
+diff --git a/src/core/gpu_hw.cpp b/src/core/gpu_hw.cpp
+index 5d0b460..0032eab 100644
+--- a/src/core/gpu_hw.cpp
++++ b/src/core/gpu_hw.cpp
+@@ -333,11 +333,13 @@ void GPU_HW::ClearReplacementSources()
+ 
+ GPUTexture* GPU_HW::GetReplacementSource(const GPUTextureCache::Source& source)
+ {
+-  const u64 key = static_cast<u64>(source.key.page) | (static_cast<u64>(source.key.mode) << 5) |
+-                  (static_cast<u64>(source.key.semitransparent) << 7) |
+-                  (static_cast<u64>(source.key.palette_bits) << 8);
++  // (HP Enhanced Collection, 2026-11-30) Composed pages are kept by what they show (source.id: page, palette, scale and
++  // placements), not one per page: a page that changes and comes back finds its composition again. HP1's lightning
++  // turns every palette for a moment, then back; each page was composed again from its images on the way back, which
++  // held the game for one or two seconds. The budget below still bounds them all.
++  const u64 key = source.id;
+   auto existing = m_replacement_sources.find(key);
+-  if (existing != m_replacement_sources.end() && existing->second.id == source.id)
++  if (existing != m_replacement_sources.end())
+   {
+     existing->second.last_used = ++m_replacement_source_counter;
+     return existing->second.texture.get(); // null after a failure, until what it shows changes
+@@ -348,13 +350,6 @@ GPUTexture* GPU_HW::GetReplacementSource(const GPUTextureCache::Source& source)
+ 
+   // Composing draws outside the batch.
+   FlushRender();
+-  if (existing != m_replacement_sources.end())
+-  {
+-    if (existing->second.texture.get() == m_batch.source)
+-      m_batch.source = nullptr;
+-    g_gpu_device->RecycleTexture(std::move(existing->second.texture));
+-    m_replacement_sources.erase(existing);
+-  }
+ 
+   // At most a quarter of the budget for one page.
+   const size_t limit = static_cast<size_t>(TextureReplacements::GetConfig().max_hash_cache_vram_usage_mb) * 1024 * 1024;
+@@ -387,6 +382,21 @@ GPUTexture* GPU_HW::GetReplacementSource(const GPUTextureCache::Source& source)
+     m_replacement_sources.erase(oldest);
+   }
+ 
++  // Kept by id, entries could pile up (failures hold no texture): the oldest go past a fixed count.
++  while (m_replacement_sources.size() >= 4096)
++  {
++    auto oldest = m_replacement_sources.begin();
++    for (auto it = m_replacement_sources.begin(); it != m_replacement_sources.end(); ++it)
++    {
++      if (it->second.last_used < oldest->second.last_used)
++        oldest = it;
++    }
++    if (oldest->second.texture.get() == m_batch.source)
++      m_batch.source = nullptr;
++    g_gpu_device->RecycleTexture(std::move(oldest->second.texture));
++    m_replacement_sources.erase(oldest);
++  }
++
+   std::unique_ptr<GPUTexture> target =
+     g_gpu_device->FetchTexture(size, size, 1, 1, 1, GPUTexture::Type::RenderTarget, GPUTexture::Format::RGBA8);
+   if (!target)
+@@ -2413,6 +2423,21 @@ void GPU_HW::SetBatchSpriteMode(bool enabled)
+   m_batch.sprite_mode = enabled;
+ }
+ 
++// (HP Enhanced Collection, 2026-12-03) True colour keeps 8 bits a channel and drops dithering, for the picture. A game
++// that draws a frame back into the next one (a render-to-texture effect: a direct 16-bit texture of what it drew)
++// counts on the console's 5-bit colour and dithering. Harry Potter and the Sorcerer's Stone (the Chamber of Secrets
++// alike, as reported), when Harry picks up an object, draws the last frame over the new one, zoomed, after the scene;
++// texels without the semi-transparency bit come out opaque. On the console, dithering takes the darkest of them to
++// 0x0000, which is transparent, and the scene shows through again, the trail fading; with true colour none ever did,
++// and the zoomed frame covered the scene to the end of the effect (measured on a save state: the frame's
++// semi-transparency bit went from 0.2 % to 6.7 % in 8 frames without true colour, and stayed at 0.2 % with it; without
++// dithering, true colour off, the same as with it). Such draws are done at the console's precision; everything else
++// keeps true colour. Replaced pages keep true colour, for their images.
++bool GPU_HW::UsesConsolePrecision(bool true_color, bool direct_texture, bool replaced)
++{
++  return true_color && direct_texture && !replaced;
++}
++
+ void GPU_HW::DrawLine(const GSVector4 bounds, u32 col0, u32 col1, float depth)
+ {
+   DebugAssert(m_batch_vertex_space >= 4 && m_batch_index_space >= 6);
+@@ -3416,7 +3441,11 @@ void GPU_HW::SetupBatch(GPURenderCommand rc, u32 num_line_vertices)
+   // If we have fbfetch, we don't need to draw it in two passes. Test case: Suikoden 2 shadows.
+   const GPUTransparencyMode transparency_mode =
+     rc.transparency_enable ? m_draw_mode.mode_reg.transparency_mode : GPUTransparencyMode::Disabled;
+-  const bool dithering_enable = (!m_true_color && rc.IsDitheringEnabled()) ? m_draw_mode.mode_reg.dither_enable : false;
++  const bool console_precision = UsesConsolePrecision(
++    m_true_color, GetBaseTextureMode(texture_mode) == BatchTextureMode::Direct16Bit, IsReplacedTextureMode(texture_mode));
++  const bool dithering_enable = ((!m_true_color || console_precision) && rc.IsDitheringEnabled()) ?
++                                  m_draw_mode.mode_reg.dither_enable :
++                                  false;
+   if (texture_mode != m_batch.texture_mode || transparency_mode != m_batch.transparency_mode ||
+       (transparency_mode == GPUTransparencyMode::BackgroundMinusForeground && !m_allow_shader_blend) ||
+       dithering_enable != m_batch.dithering || source != m_batch.source)
+diff --git a/src/core/gpu_hw.h b/src/core/gpu_hw.h
+index bbc3052..aa794b4 100644
+--- a/src/core/gpu_hw.h
++++ b/src/core/gpu_hw.h
+@@ -82,6 +82,11 @@ public:
+     return ((mode >= BatchTextureMode::SpriteStart && mode < BatchTextureMode::ReplacedStart) ||
+             mode >= BatchTextureMode::SpriteReplacedStart);
+   }
++  /// (HP Enhanced Collection) With true colour, whether a draw is done at the console's precision all the same (5-bit
++  /// colour, dithering as the game sets it): draws with a direct (16-bit) texture that isn't replaced, the game's own
++  /// render-to-texture effects. See gpu_hw.cpp.
++  static bool UsesConsolePrecision(bool true_color, bool direct_texture, bool replaced);
++
+   /// Palette4Bit, Palette8Bit or Direct16Bit for a textured mode, sprite or replaced; Disabled otherwise.
+   static constexpr BatchTextureMode GetBaseTextureMode(BatchTextureMode mode)
+   {
+@@ -374,7 +379,7 @@ private:
+   bool m_texture_cache_dumping = false;
+   bool m_replaced_pipelines = false;
+ 
+-  /// One composed page per draw key, replaced when what it shows changes; a null texture remembers a failure.
++  /// Composed pages by what they show (source id), the oldest dropped past the budget; a null texture remembers a failure.
+   struct ReplacementSourceTexture
+   {
+     u64 id;
+diff --git a/src/core/gpu_hw_shadergen.cpp b/src/core/gpu_hw_shadergen.cpp
+index 31d7ea8..64470a2 100644
+--- a/src/core/gpu_hw_shadergen.cpp
++++ b/src/core/gpu_hw_shadergen.cpp
+@@ -713,6 +713,8 @@ std::string GPU_HW_ShaderGen::GenerateBatchFragmentShader(
+                         texture_mode == GPU_HW::BatchTextureMode::Palette8Bit);
+   if (replaced)
+     texture_filtering = GPUTextureFilter::Nearest;
++  // HPEC : draws with a direct (16-bit) texture at the console's precision, see GPU_HW::UsesConsolePrecision().
++  const bool console_precision = GPU_HW::UsesConsolePrecision(m_true_color, textured && !palette, replaced);
+   const bool shader_blending = (render_mode == GPU_HW::BatchRenderMode::ShaderBlend);
+   const bool use_dual_source = (!shader_blending && !use_rov && m_supports_dual_source_blend &&
+                                 ((render_mode != GPU_HW::BatchRenderMode::TransparencyDisabled &&
+@@ -735,9 +737,9 @@ std::string GPU_HW_ShaderGen::GenerateBatchFragmentShader(
+   DefineMacro(ss, "DITHERING", dithering);
+   DefineMacro(ss, "DITHERING_SCALED", m_scaled_dithering);
+   // Debanding requires true color to work correctly.
+-  DefineMacro(ss, "DEBANDING", m_true_color && m_debanding);
++  DefineMacro(ss, "DEBANDING", m_true_color && !console_precision && m_debanding);
+   DefineMacro(ss, "INTERLACING", interlacing);
+-  DefineMacro(ss, "TRUE_COLOR", m_true_color);
++  DefineMacro(ss, "TRUE_COLOR", m_true_color && !console_precision);
+   DefineMacro(ss, "TEXTURE_FILTERING", texture_filtering != GPUTextureFilter::Nearest);
+   DefineMacro(ss, "UV_LIMITS", uv_limits);
+   DefineMacro(ss, "USE_ROV", use_rov);
+@@ -901,6 +903,19 @@ bool SampleReplacement(float2 tcoords, float2 scoords, out float4 result)
+     result.r = 1.0 / 512.0;
+   return true;
+ }
++
++// (HP Enhanced Collection, 2026-12-03) An opaque replacement pixel keeps the game's own texel's semi-transparency bit.
++// On the console that bit is more than a look: drawn, it becomes the pixel's mask bit, which a game may read back
++// through its own effects. Harry Potter and the Sorcerer's Stone draws its scene with texels that have it (all of its
++// frame carries the bit), then, when Harry picks up an object, draws the last frame over the new one: texels with the
++// bit blend at half, without it they cover. With the HD pack's opaque pixels, only 0.5 % of the frame had the bit
++// (measured on a save state), and the zoomed frames covered the scene. The pack still decides its own transparent
++// (alpha 0) and semi-transparent (alpha below 255) pixels.
++void KeepGameSemiTransparency(inout float4 texcol, float4 game_texel)
++{
++  if (texcol.a == 0.0 && !VECTOR_EQ(texcol, TRANSPARENT_PIXEL_COLOR))
++    texcol.a = game_texel.a;
++}
+ #endif
+ 
+ #endif
+@@ -988,9 +1003,13 @@ float3 ApplyDebanding(float2 frag_coord)
+         #endif
+         if (!SampleReplacement(vcoords, rcoords, texcol))
+           texcol = SampleFromVRAM(v_texpage, vcoords);
++        else
++          KeepGameSemiTransparency(texcol, SampleFromVRAM(v_texpage, vcoords));
+       #elif REPLACED
+         if (!SampleReplacement(v_tex0, v_tex0, texcol))
+           texcol = SampleFromVRAM(v_texpage, v_tex0);
++        else
++          KeepGameSemiTransparency(texcol, SampleFromVRAM(v_texpage, v_tex0));
+       #elif UV_LIMITS
+         texcol = SampleFromVRAM(v_texpage, clamp(v_tex0, v_uv_limits.xy, v_uv_limits.zw));
+       #else
+diff --git a/src/core/gpu_texture_cache.cpp b/src/core/gpu_texture_cache.cpp
+index 0008c07..2cfdf6d 100644
+--- a/src/core/gpu_texture_cache.cpp
++++ b/src/core/gpu_texture_cache.cpp
+@@ -830,20 +830,47 @@ std::unique_ptr<GPUTextureCache::Source> GPUTextureCache::FindSource(const DrawK
+     }
+   }
+ 
+-  // Page names: by the hash of the words under each name's rect.
+-  for (const TextureReplacements::TextureReplacement& candidate : m_index->GetPageReplacements(mode))
+-  {
+-    const TextureNames::Name& name = candidate.name;
+-    if (name.source_width != page_words || name.source_height != PAGE_HEIGHT || !palette_matches(name))
++  // Page names: by the hash of the words under each name's rect. (HP Enhanced Collection, 2026-11-30: the names come
++  // by group of mode, source size and palette range; the palette is hashed once per group and only the names with its
++  // hash are checked, each rect's words hashed once, then placed in index order: the same placements as checking every
++  // page name of the mode, which saturated a core with large packs on pages rewritten every frame.)
++  const std::span<const TextureReplacements::TextureReplacement> textures = m_index->GetTextures();
++  std::vector<u32> matched;
++  for (const TextureReplacements::ReplacementIndex::PageGroup& group : m_index->GetPageGroups(mode))
++  {
++    if (group.source_width != page_words || group.source_height != PAGE_HEIGHT || group.by_palette.empty())
+       continue;
+ 
++    auto first = group.by_palette.begin(), last = group.by_palette.end();
++    if (palettized)
++    {
++      const u64 hash = GPUTextureData::HashPalette(m_vram.data(), palette, group.palette_min, group.palette_max);
++      first = std::lower_bound(first, last, hash, [&textures](u32 i, u64 h) { return textures[i].name.palette_hash < h; });
++      last = std::upper_bound(first, last, hash, [&textures](u64 h, u32 i) { return h < textures[i].name.palette_hash; });
++    }
++    matched.insert(matched.end(), first, last);
++  }
++  std::sort(matched.begin(), matched.end());
++
++  std::unordered_map<u64, u64> word_hashes;
++  for (const u32 i : matched)
++  {
++    const TextureReplacements::TextureReplacement& candidate = textures[i];
++    const TextureNames::Name& name = candidate.name;
+     const GSVector4i rect(name.offset_x, name.offset_y, name.offset_x + name.width, name.offset_y + name.height);
+     const std::optional<GSVector4i> words = GPUTextureData::TexelRectToWordRect(page_x, page_y, rect, key.mode);
+-    if (!words.has_value() || !IsKnown(words.value()) ||
+-        GPUTextureData::HashTextureWords(m_vram.data(), words.value()) != name.texture_hash)
+-    {
++    if (!words.has_value() || !IsKnown(words.value()))
++      continue;
++
++    const GSVector4i w = words.value();
++    const u64 rect_key = static_cast<u64>(static_cast<u16>(w.left)) | (static_cast<u64>(static_cast<u16>(w.top)) << 16) |
++                         (static_cast<u64>(static_cast<u16>(w.right)) << 32) |
++                         (static_cast<u64>(static_cast<u16>(w.bottom)) << 48);
++    auto it = word_hashes.find(rect_key);
++    if (it == word_hashes.end())
++      it = word_hashes.emplace(rect_key, GPUTextureData::HashTextureWords(m_vram.data(), w)).first;
++    if (it->second != name.texture_hash)
+       continue;
+-    }
+ 
+     place(rect, candidate.path);
+   }
+diff --git a/src/core/settings.cpp b/src/core/settings.cpp
+index d02ee00..af4f70b 100644
+--- a/src/core/settings.cpp
++++ b/src/core/settings.cpp
+@@ -350,8 +350,12 @@ void Settings::Load(SettingsInterface& si, SettingsInterface& controller_si)
+   cdrom_load_image_to_ram = si.GetBoolValue("CDROM", "LoadImageToRAM", false);
+   cdrom_load_image_patches = si.GetBoolValue("CDROM", "LoadImagePatches", false);
+   cdrom_mute_cd_audio = si.GetBoolValue("CDROM", "MuteCDAudio", false);
+-  cdrom_read_speedup = si.GetIntValue("CDROM", "ReadSpeedup", static_cast<s32>(DEFAULT_CDROM_READ_SPEEDUP));
+-  cdrom_seek_speedup = si.GetIntValue("CDROM", "SeekSpeedup", static_cast<s32>(DEFAULT_CDROM_SEEK_SPEEDUP));
++  // HPEC (2026-12-09) : vitesse du lecteur VERROUILLÉE à celle de la console (lecture double vitesse, déplacements
++  // réels), quels que soient les réglages. Les accélérations rendaient probables les courses des jeux : HP1 (SLUS-01415)
++  // envoie Setloc, voit CdSync(1) « pas fini », pose son CdSyncCallback… et l'accusé arrivé entre les deux le laisse
++  // attendre à vie en pleine cinématique (mesuré le 2026-12-09 sur la partie de HPEC).
++  cdrom_read_speedup = 1;
++  cdrom_seek_speedup = 1;
+   cdrom_short_drive_waits = si.GetBoolValue("CDROM", "ShortDriveWaits", DEFAULT_CDROM_SHORT_DRIVE_WAITS);
+   fast_forward_loading = si.GetBoolValue("CDROM", "FastForwardLoading", false);
+ 
+diff --git a/src/core/settings.h b/src/core/settings.h
+index c13d50e..12f0f13 100644
+--- a/src/core/settings.h
++++ b/src/core/settings.h
+@@ -545,9 +545,9 @@ struct Settings
+ 
+   static constexpr u8 DEFAULT_CDROM_READAHEAD_SECTORS = 8;
+ 
+-  static constexpr u32 DEFAULT_CDROM_READ_SPEEDUP = 0; // Maximum
++  static constexpr u32 DEFAULT_CDROM_READ_SPEEDUP = 1; // HPEC : vitesse console, verrouillée (voir Settings::Load)
+ 
+-  static constexpr u32 DEFAULT_CDROM_SEEK_SPEEDUP = 0; // instant
++  static constexpr u32 DEFAULT_CDROM_SEEK_SPEEDUP = 1; // HPEC : vitesse console, verrouillée (voir Settings::Load)
+ 
+   static constexpr bool DEFAULT_CDROM_SHORT_DRIVE_WAITS = true; // passed the compatibility pass
+   static constexpr CDROMMechaconVersion DEFAULT_CDROM_MECHACON_VERSION = CDROMMechaconVersion::VC1A;
+diff --git a/src/core/texture_replacements.cpp b/src/core/texture_replacements.cpp
+index 82c6182..7277eef 100644
+--- a/src/core/texture_replacements.cpp
++++ b/src/core/texture_replacements.cpp
+@@ -29,10 +29,20 @@
+ 
+ #include <algorithm>
+ #include <array>
++#include <condition_variable>
++#include <deque>
++#include <map>
++#include <mutex>
++#include <thread>
+ #include <tuple>
+ #include <unordered_map>
++#include <unordered_set>
+ #include <vector>
+ 
++#ifdef _WIN32
++#include "common/windows_headers.h"
++#endif
++
+ Log_SetChannel(TextureReplacements);
+ 
+ namespace TextureReplacements {
+@@ -58,6 +68,27 @@ static size_t s_image_cache_bytes = 0;
+ static u64 s_image_cache_counter = 0;
+ static u32 s_reload_count = 0;
+ 
++// (HP Enhanced Collection, 2026-12-04) PREPARED IN THE BACKGROUND: a texture's other palettes. Harry Potter and the
++// Sorcerer's Stone's lightning, on its language screen, takes the sky through three palettes in a second, and the HD
++// pack has every sky texture in each (157 images, 300 MB decoded): decoded on the GPU thread as each was first drawn,
++// they held the game for 6 seconds before the flash (measured 2026-12-04, i3-6100U; PNG decoding was all of it, reading
++// the files 4 %). When a file is first loaded, the files of its texture in its other palettes, ranges and rects are
++// queued; worker threads, below normal priority, decode them into the cache, up to three quarters of its budget, never
++// dropping anything. A file the GPU thread needs while a worker decodes it is waited for; one still queued is decoded
++// by the GPU thread at once, as before. Measured on the language screen, from the window: 6 s held before the first
++// flash, then 0.5 s, left by sky strips first drawn during the flash itself (none of their palettes known before).
++static std::mutex s_cache_mutex; // s_image_cache, s_image_cache_bytes, s_image_cache_counter
++static std::mutex s_prefetch_mutex;
++static std::condition_variable s_prefetch_work;
++static std::condition_variable s_prefetch_done;
++static std::deque<std::string> s_prefetch_queue;
++static std::unordered_set<std::string> s_prefetch_queued;
++static std::unordered_set<std::string> s_prefetch_in_flight;
++static std::vector<std::thread> s_prefetch_threads;
++static bool s_prefetch_quit = false;
++static size_t s_prefetch_limit = 0;
++static constexpr size_t MAX_PREFETCH_QUEUE = 4096;
++
+ } // namespace TextureReplacements
+ 
+ static bool IsInFolder(std::string_view path, std::string_view folder)
+@@ -112,7 +143,9 @@ bool TextureReplacements::ReplacementIndex::AddTexture(const TextureNames::Name&
+ void TextureReplacements::ReplacementIndex::Clear()
+ {
+   m_textures.clear();
++  m_index_of_path.clear();
+   m_vram_writes.clear();
++  m_page_groups.clear();
+ }
+ 
+ void TextureReplacements::ReplacementIndex::Build(const std::string& game_dir, const TexturePackConfig& config)
+@@ -167,6 +200,34 @@ void TextureReplacements::ReplacementIndex::Build(const std::string& game_dir, c
+     return !inserted;
+   });
+   std::stable_sort(m_textures.begin(), m_textures.end(), NameLess);
++  for (u32 i = 0; i < static_cast<u32>(m_textures.size()); i++)
++    m_index_of_path.emplace(m_textures[i].path, i);
++
++  // Page groups: one per mode, source size and palette range, indices sorted by palette hash then index.
++  std::map<std::tuple<u8, u16, u16, u16, u16>, size_t> group_of;
++  for (u32 i = 0; i < static_cast<u32>(m_textures.size()); i++)
++  {
++    const TextureNames::Name& n = m_textures[i].name;
++    if (n.kind != TextureNames::Kind::TexPage)
++      continue;
++    const auto k = std::make_tuple(static_cast<u8>(n.mode), n.source_width, n.source_height, n.palette_min, n.palette_max);
++    auto it = group_of.find(k);
++    if (it == group_of.end())
++    {
++      it = group_of.emplace(k, m_page_groups.size()).first;
++      m_page_groups.push_back(PageGroup{n.mode, n.source_width, n.source_height, n.palette_min, n.palette_max, {}});
++    }
++    m_page_groups[it->second].by_palette.push_back(i);
++  }
++  for (PageGroup& g : m_page_groups)
++  {
++    std::stable_sort(g.by_palette.begin(), g.by_palette.end(), [this](u32 a, u32 b) {
++      return m_textures[a].name.palette_hash < m_textures[b].name.palette_hash;
++    });
++  }
++  std::stable_sort(m_page_groups.begin(), m_page_groups.end(), [](const PageGroup& a, const PageGroup& b) {
++    return static_cast<u8>(a.mode) < static_cast<u8>(b.mode);
++  });
+ 
+   INFO_LOG("Found {} texture and {} VRAM write replacements in '{}'", m_textures.size(), m_vram_writes.size(),
+            game_dir);
+@@ -215,6 +276,29 @@ TextureReplacements::ReplacementIndex::GetPageReplacements(TextureNames::Mode mo
+   return std::span<const TextureReplacement>(first, last);
+ }
+ 
++std::vector<std::string> TextureReplacements::ReplacementIndex::GetVRAMWritePaths() const
++{
++  std::vector<std::string> paths;
++  paths.reserve(m_vram_writes.size());
++  for (const auto& it : m_vram_writes)
++    paths.push_back(it.second);
++  std::sort(paths.begin(), paths.end());
++  paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
++  return paths;
++}
++
++std::span<const TextureReplacements::ReplacementIndex::PageGroup>
++TextureReplacements::ReplacementIndex::GetPageGroups(TextureNames::Mode mode) const
++{
++  const auto first = std::partition_point(m_page_groups.begin(), m_page_groups.end(), [mode](const PageGroup& g) {
++    return static_cast<u8>(g.mode) < static_cast<u8>(mode);
++  });
++  const auto last = std::partition_point(first, m_page_groups.end(), [mode](const PageGroup& g) {
++    return static_cast<u8>(g.mode) <= static_cast<u8>(mode);
++  });
++  return std::span<const PageGroup>(first, last);
++}
++
+ bool TextureReplacements::HasGameConfig(const std::string& game_dir)
+ {
+   return FileSystem::FileExists(Path::Combine(game_dir, "config.yaml").c_str()) ||
+@@ -294,13 +378,138 @@ const TextureReplacements::ReplacementIndex& TextureReplacements::GetIndex()
+   return s_index;
+ }
+ 
++static void PrefetchWorker()
++{
++#ifdef _WIN32
++  SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
++#endif
++  std::unique_lock lock(TextureReplacements::s_prefetch_mutex);
++  for (;;)
++  {
++    TextureReplacements::s_prefetch_work.wait(lock, [] {
++      return TextureReplacements::s_prefetch_quit || !TextureReplacements::s_prefetch_queue.empty();
++    });
++    if (TextureReplacements::s_prefetch_quit)
++      return;
++
++    std::string path = std::move(TextureReplacements::s_prefetch_queue.front());
++    TextureReplacements::s_prefetch_queue.pop_front();
++    TextureReplacements::s_prefetch_queued.erase(path);
++    TextureReplacements::s_prefetch_in_flight.insert(path);
++    lock.unlock();
++
++    RGBA8Image image;
++    if (image.LoadFromFile(path.c_str()))
++    {
++      const size_t bytes = static_cast<size_t>(image.GetWidth()) * image.GetHeight() * sizeof(u32);
++      std::lock_guard cache_lock(TextureReplacements::s_cache_mutex);
++      if (!TextureReplacements::s_image_cache.contains(path) &&
++          TextureReplacements::s_image_cache_bytes + bytes <= TextureReplacements::s_prefetch_limit)
++      {
++        TextureReplacements::s_image_cache_bytes += bytes;
++        TextureReplacements::s_image_cache.emplace(
++          path, TextureReplacements::CachedImage{std::move(image), ++TextureReplacements::s_image_cache_counter});
++      }
++    }
++
++    lock.lock();
++    TextureReplacements::s_prefetch_in_flight.erase(path);
++    TextureReplacements::s_prefetch_done.notify_all();
++  }
++}
++
++/// Empties the queue and waits for the files being decoded: the cache can then be changed by the GPU thread alone.
++static void ClearPrefetch()
++{
++  std::unique_lock lock(TextureReplacements::s_prefetch_mutex);
++  TextureReplacements::s_prefetch_queue.clear();
++  TextureReplacements::s_prefetch_queued.clear();
++  TextureReplacements::s_prefetch_done.wait(lock, [] { return TextureReplacements::s_prefetch_in_flight.empty(); });
++}
++
++static void StopPrefetch()
++{
++  ClearPrefetch();
++  {
++    std::lock_guard lock(TextureReplacements::s_prefetch_mutex);
++    TextureReplacements::s_prefetch_quit = true;
++  }
++  TextureReplacements::s_prefetch_work.notify_all();
++  for (std::thread& t : TextureReplacements::s_prefetch_threads)
++    t.join();
++  TextureReplacements::s_prefetch_threads.clear();
++  TextureReplacements::s_prefetch_quit = false;
++}
++
++static void StartPrefetch()
++{
++  if (!TextureReplacements::s_prefetch_threads.empty())
++    return;
++  // Two threads stay for the emulation and the GPU; at least one worker, at most four.
++  const u32 count = std::clamp<u32>(std::thread::hardware_concurrency(), 3u, 6u) - 2u;
++  for (u32 i = 0; i < count; i++)
++    TextureReplacements::s_prefetch_threads.emplace_back(PrefetchWorker);
++}
++
++/// Queues the other files of path's texture that aren't cached, queued or being decoded.
++static void QueueSiblings(const std::string& path)
++{
++  std::vector<std::string> siblings;
++  TextureReplacements::s_index.GetSiblingPaths(path, &siblings);
++  if (siblings.empty())
++    return;
++  {
++    std::lock_guard cache_lock(TextureReplacements::s_cache_mutex);
++    std::erase_if(siblings, [](const std::string& p) { return TextureReplacements::s_image_cache.contains(p); });
++  }
++  if (siblings.empty())
++    return;
++  {
++    std::lock_guard lock(TextureReplacements::s_prefetch_mutex);
++    for (std::string& p : siblings)
++    {
++      if (TextureReplacements::s_prefetch_queue.size() >= TextureReplacements::MAX_PREFETCH_QUEUE)
++        break;
++      if (TextureReplacements::s_prefetch_in_flight.contains(p) || !TextureReplacements::s_prefetch_queued.insert(p).second)
++        continue;
++      TextureReplacements::s_prefetch_queue.push_back(std::move(p));
++    }
++  }
++  StartPrefetch();
++  TextureReplacements::s_prefetch_work.notify_all();
++}
++
++void TextureReplacements::ReplacementIndex::GetSiblingPaths(const std::string& path, std::vector<std::string>* out) const
++{
++  const auto it = m_index_of_path.find(path);
++  if (it == m_index_of_path.end())
++    return;
++  const auto [first, last] = std::equal_range(m_textures.begin(), m_textures.end(), m_textures[it->second], NameLess);
++  for (auto cur = first; cur != last; ++cur)
++  {
++    if (cur->path != path)
++      out->push_back(cur->path);
++  }
++}
++
+ const TextureReplacements::ReplacementImage* TextureReplacements::GetTextureImage(const std::string& path)
+ {
+-  auto it = s_image_cache.find(path);
+-  if (it != s_image_cache.end())
+   {
+-    it->second.last_used = ++s_image_cache_counter;
+-    return &it->second.image;
++    // Being decoded by a worker: waited for, not decoded twice. Still queued: decoded here, now.
++    std::unique_lock lock(s_prefetch_mutex);
++    s_prefetch_done.wait(lock, [&path] { return !s_prefetch_in_flight.contains(path); });
++    if (s_prefetch_queued.erase(path))
++      std::erase(s_prefetch_queue, path);
++  }
++
++  {
++    std::lock_guard cache_lock(s_cache_mutex);
++    auto it = s_image_cache.find(path);
++    if (it != s_image_cache.end())
++    {
++      it->second.last_used = ++s_image_cache_counter;
++      return &it->second.image;
++    }
+   }
+ 
+   RGBA8Image image;
+@@ -310,6 +519,7 @@ const TextureReplacements::ReplacementImage* TextureReplacements::GetTextureImag
+     return nullptr;
+   }
+ 
++  std::unique_lock cache_lock(s_cache_mutex);
+   const size_t bytes = static_cast<size_t>(image.GetWidth()) * image.GetHeight() * sizeof(u32);
+   const size_t limit = static_cast<size_t>(s_config.max_replacement_cache_vram_usage_mb) * 1024 * 1024;
+   while (!s_image_cache.empty() && s_image_cache_bytes + bytes > limit)
+@@ -327,8 +537,12 @@ const TextureReplacements::ReplacementImage* TextureReplacements::GetTextureImag
+ 
+   DEV_LOG("Loaded '{}': {}x{}", Path::GetFileName(path), image.GetWidth(), image.GetHeight());
+   s_image_cache_bytes += bytes;
+-  it = s_image_cache.emplace(path, CachedImage{std::move(image), ++s_image_cache_counter}).first;
+-  return &it->second.image;
++  const auto it = s_image_cache.emplace(path, CachedImage{std::move(image), ++s_image_cache_counter}).first;
++  const ReplacementImage* const loaded = &it->second.image;
++  cache_lock.unlock();
++
++  QueueSiblings(path);
++  return loaded;
+ }
+ 
+ const TextureReplacements::ReplacementImage* TextureReplacements::GetVRAMReplacement(u32 width, u32 height,
+@@ -378,6 +592,7 @@ void TextureReplacements::DumpVRAMWrite(u32 width, u32 height, const void* pixel
+ 
+ void TextureReplacements::Shutdown()
+ {
++  StopPrefetch();
+   s_image_cache.clear();
+   s_image_cache_bytes = 0;
+   s_index.Clear();
+@@ -414,6 +629,7 @@ u32 TextureReplacements::GetReloadCount()
+ 
+ void TextureReplacements::Reload()
+ {
++  ClearPrefetch();
+   s_reload_count++;
+   const std::string game_dir = GetGameDirectory();
+   s_config = game_dir.empty() ? g_settings.texture_replacements.config :
+@@ -422,6 +638,7 @@ void TextureReplacements::Reload()
+   s_index.Clear();
+   if (!game_dir.empty() && g_settings.texture_replacements.AnyReplacementsEnabled())
+     s_index.Build(game_dir, s_config);
++  s_prefetch_limit = static_cast<size_t>(s_config.max_replacement_cache_vram_usage_mb) * 1024 * 1024 / 4 * 3;
+ 
+   // Drop images no longer in the index.
+   const std::vector<std::string> paths = s_index.GetAllPaths();
+@@ -440,7 +657,20 @@ void TextureReplacements::Reload()
+   }
+ 
+   if (g_settings.texture_replacements.preload_textures)
++  {
+     PreloadTextures();
++  }
++  else if (g_settings.texture_replacements.enable_vram_write_replacements && s_index.GetVRAMWriteCount() > 0)
++  {
++    // (HP Enhanced Collection, 2026-11-30) VRAM write replacements are whole backgrounds, sent all at once by the game
++    // (HP1's lightning: a run of 2048x960 skies). Loaded when first written, their decoding held the GPU thread, and the
++    // game, for up to two seconds. They are few: they are loaded here, before the game starts.
++    Common::Timer timer;
++    for (const std::string& path : s_index.GetVRAMWritePaths())
++      GetTextureImage(path);
++    INFO_LOG("Preloaded {} VRAM write replacements in {:.0f} ms ({} MB cached)", s_index.GetVRAMWriteCount(),
++             timer.GetTimeMilliseconds(), s_image_cache_bytes / (1024 * 1024));
++  }
+ 
+   // A reload with nothing to say takes down the last one's notice, which no longer holds.
+   if (std::optional<std::string> notice = GetLoadNotice())
+diff --git a/src/core/texture_replacements.h b/src/core/texture_replacements.h
+index 2fda6ba..d0918cf 100644
+--- a/src/core/texture_replacements.h
++++ b/src/core/texture_replacements.h
+@@ -31,6 +31,19 @@ struct TextureReplacement
+ class ReplacementIndex
+ {
+ public:
++  /// Page-mode replacements that one palette hash can sort: same mode, source size and palette range. by_palette holds
++  /// their indices in GetTextures(), sorted by palette hash, then index. (HP Enhanced Collection, 2026-11-30: a page is
++  /// then checked against the few names with its palette's hash, not against every page name of its mode.)
++  struct PageGroup
++  {
++    TextureNames::Mode mode;
++    u16 source_width;
++    u16 source_height;
++    u16 palette_min;
++    u16 palette_max;
++    std::vector<u32> by_palette;
++  };
++
+   /// Indexes every image named as a texture or VRAM write under game_dir, recursively, except under dumps/, plus the
+   /// config's aliases. Names that can't be right (a rect past their source) are skipped with a warning.
+   void Build(const std::string& game_dir, const TexturePackConfig& config);
+@@ -44,10 +57,21 @@ public:
+   /// Page-mode replacements of one mode.
+   std::span<const TextureReplacement> GetPageReplacements(TextureNames::Mode mode) const;
+ 
++  /// The groups of one mode's page-mode replacements.
++  std::span<const PageGroup> GetPageGroups(TextureNames::Mode mode) const;
++
+   std::span<const TextureReplacement> GetTextures() const { return m_textures; }
+ 
+   /// Every file the index uses, once each.
+   std::vector<std::string> GetAllPaths() const;
++
++  /// The VRAM write replacements' files (whole backgrounds), once each.
++  std::vector<std::string> GetVRAMWritePaths() const;
++
++  /// (HP Enhanced Collection, 2026-12-04) The other files of the texture a file replaces: same kind, mode and texture
++  /// hash, so its other palettes, ranges and rects; none for a file the index doesn't name as a texture.
++  void GetSiblingPaths(const std::string& path, std::vector<std::string>* out) const;
++
+   size_t GetTextureCount() const { return m_textures.size(); }
+   size_t GetVRAMWriteCount() const { return m_vram_writes.size(); }
+ 
+@@ -57,6 +81,12 @@ private:
+   // Sorted by kind, mode and texture hash once built.
+   std::vector<TextureReplacement> m_textures;
+   std::unordered_map<std::string, std::string> m_vram_writes; // "<high><low>" hex -> path
++
++  // Sorted by mode, then source size and palette range.
++  std::vector<PageGroup> m_page_groups;
++
++  // (HP Enhanced Collection) A file's index in m_textures, for GetSiblingPaths().
++  std::unordered_map<std::string, u32> m_index_of_path;
+ };
+ 
+ /// The game folder's config.yaml (else config.yml) over the global settings; the global settings alone if there is
+diff --git a/src/util/d3d11_device.cpp b/src/util/d3d11_device.cpp
+index 6e271cb..58b5dd7 100644
+--- a/src/util/d3d11_device.cpp
++++ b/src/util/d3d11_device.cpp
+@@ -130,6 +130,13 @@ bool D3D11Device::CreateDevice(std::string_view adapter, bool threaded_presentat
+     ERROR_LOG("Failed to obtain D3D adapter name.");
+   INFO_LOG("Max device feature level: {}", D3DCommon::GetFeatureLevelString(m_max_feature_level));
+ 
++  // HPEC (2026-12-10) : au plus UNE image en file chez le pilote (Windows en autorise 3 par défaut). Quand la carte
++  // graphique est le goulot (×9 en 4K : 92 % sur le PC de HPEC), les images envoyées attendaient leur tour avant
++  // d'être affichées : autant d'images de retard entre l'appui sur une touche et l'écran (30 Hz : 33 ms chacune).
++  ComPtr<IDXGIDevice1> dxgi_device1;
++  if (SUCCEEDED(m_device.As(&dxgi_device1)))
++    dxgi_device1->SetMaximumFrameLatency(1);
++
+   BOOL allow_tearing_supported = false;
+   hr = m_dxgi_factory->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allow_tearing_supported,
+                                            sizeof(allow_tearing_supported));
+diff --git a/src/util/imgui_manager.cpp b/src/util/imgui_manager.cpp
+index 746866a..9d355fd 100644
+--- a/src/util/imgui_manager.cpp
++++ b/src/util/imgui_manager.cpp
+@@ -298,6 +298,14 @@ bool ImGuiManager::Initialize(float global_scale, bool show_osd_messages, Error*
+   s_global_scale = std::max(device_info.window_scale * global_scale, 1.0f);
+   s_scale_changed = false;
+   s_show_osd_messages = show_osd_messages;
++  // (HP Enhanced Collection, 2026-11-30) Messages posted before this, while the default still let them through (the
++  // game database's "Compatibility settings for this game have been applied", at boot), are dropped too when they
++  // are turned off.
++  if (!show_osd_messages)
++  {
++    std::unique_lock<std::mutex> lock(s_osd_messages_lock);
++    s_osd_posted_messages.clear();
++  }
+ 
+   ImGui::CreateContext();
+ 
+diff --git a/src/util/input_manager.cpp b/src/util/input_manager.cpp
+index 6241506..9c80e60 100644
+--- a/src/util/input_manager.cpp
++++ b/src/util/input_manager.cpp
+@@ -191,6 +191,95 @@ static std::array<float, static_cast<u8>(InputPointerAxis::Count)> s_pointer_axi
+ using PointerMoveCallback = std::function<void(InputBindingKey key, float value)>;
+ static std::vector<std::pair<u32, PointerMoveCallback>> s_pointer_move_callbacks;
+ 
++// HPEC (2026-12-10) : APPUI GARANTI. Les entrées ne sont lues qu'une fois par image de la console
++// (Host::PumpMessagesOnCPUThread + PollSources en tête d'image) et arrivent par PAQUETS quand l'hôte prend du retard :
++// un appui et son relâchement traités dans la même lecture s'annulent avant que le jeu ait lu la manette. MESURÉ
++// (HP2 PS1 SLUS-01503, 4K ×9 sur la TV, sonde à 1 kHz, 24 appuis clavier de 8 à 102 ms) : 1 appui jamais vu par la
++// console, 3 vus pendant aucune image du jeu (30 i/s), un appui de 67 ms vu 6 ms ; après : 0 et 0 ; lectures des
++// entrées espacées jusqu'à 47 ms. Règle, pour tout bouton tout-ou-rien (clavier, boutons et croix des manettes) :
++// l'appui passe AUSSITÔT (aucun retard ajouté) ; chaque changement d'état reste visible au moins
++// HPEC_MIN_BUTTON_FRAMES images de la console avant le suivant (file par bouton). Un appui bref est donc lu par au
++// moins deux images d'un jeu à 30 i/s ; un appui tenu plus longtemps garde sa durée réelle.
++static constexpr u32 HPEC_MIN_BUTTON_FRAMES = 4;
++static constexpr size_t HPEC_MAX_PENDING = 4; // au-delà (martèlement plus rapide que la console), les plus vieux tombent
++namespace {
++struct HpecButton
++{
++  u32 pad;
++  u32 bind;
++  float applied;
++  u32 last_change_frame;
++  std::vector<float> pending;
++};
++} // namespace
++static std::vector<HpecButton> s_hpec_buttons;
++
++static void HpecApply(HpecButton& b, float value, u32 frame)
++{
++  b.applied = value;
++  b.last_change_frame = frame;
++  Controller* c = System::GetController(b.pad);
++  if (c)
++    c->SetBindState(b.bind, value);
++}
++
++static bool HpecCanChange(const HpecButton& b, u32 frame)
++{
++  // compteur revenu en arrière (nouvelle partie, état chargé) : rien à protéger
++  return (frame < b.last_change_frame) || (frame - b.last_change_frame >= HPEC_MIN_BUTTON_FRAMES);
++}
++
++static void HpecButtonEvent(u32 pad, u32 bind, float value)
++{
++  const u32 frame = System::GetFrameNumber();
++  auto it = std::find_if(s_hpec_buttons.begin(), s_hpec_buttons.end(),
++                         [pad, bind](const HpecButton& b) { return b.pad == pad && b.bind == bind; });
++  if (it == s_hpec_buttons.end())
++  {
++    s_hpec_buttons.push_back(HpecButton{pad, bind, 0.0f, frame - HPEC_MIN_BUTTON_FRAMES, {}});
++    it = s_hpec_buttons.end() - 1;
++  }
++  HpecButton& b = *it;
++  if (frame < b.last_change_frame)
++  {
++    // nouvelle partie / état chargé : on repart de l'état réel de la manette émulée
++    b.pending.clear();
++    const Controller* c = System::GetController(pad);
++    b.applied = c ? c->GetBindState(bind) : 0.0f;
++    b.last_change_frame = frame - HPEC_MIN_BUTTON_FRAMES;
++  }
++  const float last = b.pending.empty() ? b.applied : b.pending.back();
++  if (value == last)
++    return;
++  if (b.pending.empty() && HpecCanChange(b, frame))
++  {
++    HpecApply(b, value, frame);
++    return;
++  }
++  b.pending.push_back(value);
++  while (b.pending.size() > HPEC_MAX_PENDING)
++    b.pending.erase(b.pending.begin(), b.pending.begin() + 2); // un appui + relâché de trop : l'état final ne change pas
++}
++
++static void HpecUpdateButtons()
++{
++  if (!System::IsValid())
++  {
++    s_hpec_buttons.clear();
++    return;
++  }
++  const u32 frame = System::GetFrameNumber();
++  for (HpecButton& b : s_hpec_buttons)
++  {
++    if (!b.pending.empty() && HpecCanChange(b, frame))
++    {
++      const float v = b.pending.front();
++      b.pending.erase(b.pending.begin());
++      HpecApply(b, v, frame);
++    }
++  }
++}
++
+ // Window size, used for clamping the mouse position in raw input modes.
+ static std::array<float, 2> s_window_size = {};
+ static bool s_relative_mouse_mode = false;
+@@ -843,14 +932,23 @@ void InputManager::AddPadBindings(SettingsInterface& si, const std::string& sect
+             si.GetFloatValue(section.c_str(), TinyString::from_format("{}Scale", bi.name), 1.0f);
+           const float deadzone =
+             si.GetFloatValue(section.c_str(), TinyString::from_format("{}Deadzone", bi.name), 0.0f);
++          const bool is_button = (bi.type == InputBindingInfo::Type::Button);
+           AddBindings(bindings, InputAxisEventHandler{[pad_index, bind_index = bi.bind_index, sensitivity,
+-                                                       deadzone](float value) {
++                                                       deadzone, is_button](float value) {
+                         if (!System::IsValid())
+                           return;
+ 
++                        const float scaled = ApplySingleBindingScale(sensitivity, deadzone, value);
++                        // HPEC : boutons tout-ou-rien → appui garanti (voir HpecButtonEvent)
++                        if (is_button && (scaled == 0.0f || scaled == 1.0f))
++                        {
++                          HpecButtonEvent(pad_index, bind_index, scaled);
++                          return;
++                        }
++
+                         Controller* c = System::GetController(pad_index);
+                         if (c)
+-                          c->SetBindState(bind_index, ApplySingleBindingScale(sensitivity, deadzone, value));
++                          c->SetBindState(bind_index, scaled);
+                       }});
+         }
+       }
+@@ -1966,6 +2064,7 @@ void InputManager::PollSources()
+   }
+ 
+   GenerateRelativeMouseEvents();
++  HpecUpdateButtons();
+ 
+   if (System::GetState() == System::State::Running)
+   {

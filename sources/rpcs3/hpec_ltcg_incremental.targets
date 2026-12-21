@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HPEC (Enhanced Collection, 2026-12-04) : MÊMES réglages que buildfiles\msvc\ci_only.targets de RPCS3 (construction
+     officielle : optimisation globale /GL, sans informations de débogage) SAUF l'assemblage final en optimisation globale
+     INCRÉMENTALE (/LTCG:incremental) : le résultat de la dernière optimisation est gardé (fichiers .iobj/.ipdb) et seules
+     les fonctions touchées par une modification (et celles qui en dépendent) sont réoptimisées. Niveau d'optimisation
+     inchangé. Pour les ESSAIS ; construction de LIVRAISON = ci_only.targets d'origine (/LTCG complet), par prudence. -->
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <DebugInformationFormat>None</DebugInformationFormat>
+      <WholeProgramOptimization>true</WholeProgramOptimization>
+    </ClCompile>
+    <Link>
+      <LinkTimeCodeGeneration>UseFastLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

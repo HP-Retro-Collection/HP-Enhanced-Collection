@@ -1,0 +1,96 @@
+name: "Français — Signaler un problème"
+description: "Un jeu ou le launcher ne se comporte pas comme prévu"
+labels: ["fr"]
+body:
+  - type: markdown
+    attributes:
+      value: "Merci de votre aide ! Décrivez un seul problème par signalement."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Module qui ne fonctionnait pas"
+      options:
+        - "Accio (installation d'un jeu, d'un mod ou d'un pack)"
+        - "Répulso (désinstallation)"
+        - "Agent DVD (disque lu par un autre PC)"
+        - "Un jeu en particulier"
+        - "Une plate-forme en particulier"
+        - "Manettes et accessoires"
+        - "Installation ou premier démarrage du launcher"
+        - "Autre"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Jeu concerné, s'il y en a un"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Plate-forme"
+      options:
+        - "Le launcher lui-même"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Version du launcher"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Version de Windows"
+      options:
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "Votre PC : processeur, carte graphique, mémoire"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Paramètres modifiés dans le launcher"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Ce qui se passe"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "Ce que vous avez fait juste avant"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Capture d'écran et message d'erreur éventuel"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Avant d'envoyer"
+      options:
+        - label: "Je ne joins ni jeu, ni BIOS, ni lien pour en télécharger."
+          required: true
+        - label: "J'ai relu mon message et mes captures : ils ne montrent ni mon nom, ni mes dossiers personnels."
+          required: true

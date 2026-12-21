@@ -1,0 +1,37 @@
+diff --git a/core/src/display_object/edit_text.rs b/core/src/display_object/edit_text.rs
+index 3d704207..da35e09c 100644
+--- a/core/src/display_object/edit_text.rs
++++ b/core/src/display_object/edit_text.rs
+@@ -2620,6 +2620,32 @@ impl<'gc> TDisplayObject<'gc> for EditText<'gc> {
+         self.0.bounds.get()
+     }
+ 
++    fn hit_test_shape(
++        self,
++        _context: &mut UpdateContext<'gc>,
++        point: Point<Twips>,
++        options: HitTestOptions,
++    ) -> bool {
++        // A text field covers its own rectangle, tested in its local space (like Flash Player).
++        // The world bounding box alone is too large for a rotated or skewed field, and would
++        // steal the mouse from objects next to it (e.g. a button beside a tilted input field).
++        if (!options.contains(HitTestOptions::SKIP_INVISIBLE) || self.visible())
++            && self.world_bounds(BoundsMode::Engine).contains(point)
++        {
++            let Some(local_matrix) = self
++                .local_to_global_matrix_without_own_scroll_rect()
++                .inverse()
++            else {
++                return false;
++            };
++            return self
++                .self_bounds(BoundsMode::Engine)
++                .contains(local_matrix * point);
++        }
++
++        false
++    }
++
+     fn pixel_bounds(self, mode: BoundsMode) -> Rectangle<Twips> {
+         // For pixel bounds we can't apply lazy autosize bounds.
+         // It's a bit hacky, but it seems that pixelBounds are

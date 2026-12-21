@@ -1,0 +1,23 @@
+# Licences
+
+| `sources/` | Licence |
+|---|---|
+| `goosestation` | GPL-3.0 |
+| `rpcs3` | GPL-2.0-only |
+| `xenia` | BSD-3-Clause |
+| `dolphin` | GPL-2.0-or-later |
+| `ruffle` | MIT OR Apache-2.0 |
+| `module_dvd_vlc` | GPL-2.0-or-later |
+| `outils` | GPL-2.0-or-later |
+
+**Français** — Chaque dossier de `sources` garde la licence du programme d'origine ; nos modifications sont publiées sous cette même licence, et nos propres outils sous GPL v2 ou ultérieure. Les textes de ce dépôt peuvent être cités en indiquant leur origine. Le launcher est gratuit ; son code n'est pas publié pour le moment.
+
+**English** — Each folder in `sources` keeps the licence of the original program; our changes are published under that same licence, and our own tools under GPL v2 or later. The texts in this repository may be quoted with attribution. The launcher is free of charge; its code is not published for now.
+
+**Italiano** — Ogni cartella di `sources` mantiene la licenza del programma originale; le nostre modifiche sono pubblicate con la stessa licenza, e i nostri strumenti con licenza GPL v2 o successiva. I testi di questo deposito possono essere citati indicandone l'origine. Il launcher è gratuito; il suo codice non è pubblicato per il momento.
+
+**Español** — Cada carpeta de `sources` conserva la licencia del programa original; nuestros cambios se publican con esa misma licencia, y nuestras propias herramientas con GPL v2 o posterior. Los textos de este repositorio pueden citarse indicando su origen. El launcher es gratuito; su código no se publica por el momento.
+
+**Deutsch** — Jeder Ordner in `sources` behält die Lizenz des Originalprogramms; unsere Änderungen stehen unter derselben Lizenz, unsere eigenen Werkzeuge unter GPL v2 oder neuer. Die Texte dieses Repositorys dürfen mit Quellenangabe zitiert werden. Der Launcher ist kostenlos; sein Code wird vorerst nicht veröffentlicht.
+
+**Português** — Cada pasta de `sources` mantém a licença do programa original; as nossas alterações são publicadas sob essa mesma licença, e as nossas próprias ferramentas sob GPL v2 ou posterior. Os textos deste repositório podem ser citados indicando a sua origem. O launcher é gratuito; o seu código não é publicado por enquanto.

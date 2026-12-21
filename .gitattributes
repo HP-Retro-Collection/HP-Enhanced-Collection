@@ -1,0 +1,7 @@
+# correctifs et scripts : octets gardés tels quels (fins de ligne comprises)
+*.patch -text
+*.diff -text
+*.bat -text
+*.ps1 -text
+*.sh text eol=lf
+*.jpg binary

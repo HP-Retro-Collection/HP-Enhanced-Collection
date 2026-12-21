@@ -1,0 +1,773 @@
+diff --git a/sources/vlc-3.0.24/modules/access/dvdnav.c.orig b/sources/vlc-3.0.24/modules/access/dvdnav.c
+index 7bb4738..334888d 100644
+--- a/sources/vlc-3.0.24/modules/access/dvdnav.c.orig
++++ b/sources/vlc-3.0.24/modules/access/dvdnav.c
+@@ -173,6 +173,39 @@ struct demux_sys_t
+     vlc_tick_t  i_pgc_length;
+     int         i_vobu_index;
+     int         i_vobu_flush;
++
++    /* HP Enhanced Collection */
++    vlc_tick_t  i_saut_joueur;    /* dernier saut demandé par le joueur (clic, Entrée, Retour) : pas d'attente */
++    vlc_tick_t  i_sans_dblclk;    /* dernière correction du style des fenêtres vidéo (double-clic) */
++    /* rupture d'horloge entre deux cellules (« STC discontinuity » de l'IFO) : le disque fait repartir SCR et PTS à neuf.
++     * Comme le prévoit la norme, on recale la nouvelle cellule à la suite de la précédente (fin de présentation du
++     * dernier VOBU = début de présentation du premier) au lieu de laisser l'horloge de VLC reculer — VLC jugeait alors
++     * le flux « en retard », jetait ce qu'il avait en tampon et grossissait son délai (scènes courtes perdues,
++     * saccades). */
++    vlc_tick_t  i_stc_decalage;   /* ajouté au SCR et aux PTS/DTS */
++    vlc_tick_t  i_fin_vobu;       /* fin de présentation du dernier VOBU lu, recalée (0 = inconnue) */
++    bool        b_stc_attente;    /* cellule à rupture entamée : recaler au premier paquet de navigation */
++    const void *p_hpec_pgc;       /* PGC et cellule de la dernière cellule entamée */
++    int         i_hpec_cellule;
++    /* piste de sous-images MASQUÉE par le disque (SPRM2 sans le bit 0x40 ; libdvdnav : bit 0x80, valeur NÉGATIVE car
++     * int8_t) : selon la norme, seules ses sous-images FORCÉES s'affichent (boutons, noms, calques des jeux). Le
++     * décodeur de VLC ne fait pas cette différence : le module rassemble chaque unité de sous-image et ne transmet que
++     * celles dont une séquence de contrôle contient la commande 0x00 (affichage forcé). */
++    bool        b_spu_forcees;
++    struct { block_t *p_chaine; uint8_t *p_oct; size_t i_oct, i_alloc; } hpec_spu[32];
++    /* IMAGE ISOLÉE (v8, sous-menus de HP4 : titres absents) : un VOBU qui ne contient qu'une image puis une fin de
++     * séquence (vobu_se_e_ptm < vobu_e_ptm) : un menu ou un diaporama fixe, avec sa musique. DEUX étages de VLC gardent
++     * une image d'avance et rendent la PRÉCÉDENTE quand une nouvelle arrive :
++     *  - le décodeur (l'ordre « sortir tout » porté par la fin de séquence est oublié dès qu'il rend la précédente :
++     *    avcodec/video.c, DecodeBlock, « eos_spotted » est local à l'appel) ;
++     *  - le filtre de désentrelacement (d3d11_deinterlace.c, yadif… : il calcule l'image du milieu de trois).
++     * L'image isolée restait donc coincée jusqu'à la suite du film. On la garde ici, et on la renvoie HPEC_DOUBLES fois à
++     * 40 ms d'intervalle : la vraie sort à son heure, ses doubles (identiques) restent à sa place dans les deux étages. */
++#define HPEC_DOUBLES 3            /* deux étages, plus un de marge */
++    bool        b_image_isolee;   /* VOBU en cours : une fin de séquence précède sa fin */
++    bool        b_etages_vides;   /* rien n'a été envoyé depuis la remise à zéro des étages : l'image sortira seule */
++    block_t    *p_image;          /* paquets vidéo de ce VOBU */
++    block_t   **pp_image;
+ };
+ 
+ static int Control( demux_t *, int, va_list );
+@@ -195,6 +228,17 @@ static void StillTimer( void * );
+ 
+ static int EventMouse( vlc_object_t *, char const *,
+                        vlc_value_t, vlc_value_t, void * );
++/* HP Enhanced Collection */
++static void HPEC_Vider( demux_t * );
++static void HPEC_SpuVider( demux_sys_t * );
++static void HPEC_ImageOublier( demux_sys_t * );
++static void HPEC_ImageRepeter( demux_t * );
++static void HPEC_SpuFiltrer( demux_t *, int, es_out_id_t *, block_t * );
++int hpec_dvdnav_cellule_stc( dvdnav_t *, int, const void **, int * );   /* construction\hpec_dvdnav.c */
++#define HPEC_PTM(x) ((vlc_tick_t)(x) * 100 / 9)   /* 90 kHz → µs */
++static void HPEC_Retour( demux_t * );
++static void HPEC_SansDoubleClic( demux_t * );
++static int HPEC_EventBouton( vlc_object_t *, char const *, vlc_value_t, vlc_value_t, void * );
+ static int EventIntf( vlc_object_t *, char const *,
+                       vlc_value_t, vlc_value_t, void * );
+ 
+@@ -332,6 +376,9 @@ static int CommonOpen( vlc_object_t *p_this,
+  *****************************************************************************/
+ static int AccessDemuxOpen ( vlc_object_t *p_this )
+ {
++    /* HP Enhanced Collection (v7) : avec des correctifs, la lecture doit passer par nos rappels de flux (DemuxOpen) */
++    if( _wgetenv( L"HPEC_CORRECTIFS" ) && *_wgetenv( L"HPEC_CORRECTIFS" ) )
++        return VLC_EGENERIC;
+     demux_t *p_demux = (demux_t*)p_this;
+     dvdnav_t *p_dvdnav = NULL;
+     char *psz_file = NULL;
+@@ -454,9 +501,83 @@ static int stream_cb_seek( void *demux, uint64_t pos )
+     return vlc_stream_Seek( ((demux_t *)demux)->s, pos );
+ }
+ 
++/* HP Enhanced Collection (v7, 2026-11-26) : CORRECTIFS D'IFO APPLIQUÉS EN MÉMOIRE. Le launcher lit l'image ISO certifiée
++ * de la collection TELLE QUELLE (jamais modifiée, plus aucune copie de la vidéo) ; la réécriture de la lecture initiale
++ * (langue du launcher, entrée au menu…) est appliquée ici aux octets lus. Le fichier désigné par la variable
++ * d'environnement HPEC_CORRECTIFS (écrit par importateur_dvd.exe) donne une ligne par correctif : « position ancien
++ * nouveau », position absolue dans l'image (décimal), octets en hexadécimal. Un correctif n'est appliqué que si les
++ * octets lus sont exactement les anciens (sinon ce n'est pas le disque analysé : il est refusé et consigné). */
++typedef struct { uint64_t pos; size_t na, nz; uint8_t *ancien, *nouveau; bool refuse, vu; } hpec_correctif_t;
++static hpec_correctif_t *hpec_corr = NULL;
++static size_t hpec_ncorr = 0;
++
++static uint8_t *HPEC_Hex( const char *t, size_t *n )
++{
++    size_t l = strlen( t ) / 2;
++    uint8_t *b = malloc( l ? l : 1 );
++    if( !b ) return NULL;
++    for( size_t i = 0; i < l; i++ ) { unsigned v; if( sscanf( t + 2 * i, "%2x", &v ) != 1 ) { free( b ); return NULL; } b[i] = v; }
++    *n = l;
++    return b;
++}
++
++static void HPEC_LibererCorrectifs( void )
++{
++    for( size_t i = 0; i < hpec_ncorr; i++ ) { free( hpec_corr[i].ancien ); free( hpec_corr[i].nouveau ); }
++    free( hpec_corr ); hpec_corr = NULL; hpec_ncorr = 0;
++}
++
++static void HPEC_ChargerCorrectifs( demux_t *p_demux )
++{
++    HPEC_LibererCorrectifs();
++    const wchar_t *w = _wgetenv( L"HPEC_CORRECTIFS" );
++    if( !w || !*w ) return;
++    FILE *f = _wfopen( w, L"rt" );
++    if( !f ) { msg_Err( p_demux, "HPEC correctifs : fichier illisible" ); return; }
++    char ligne[8192], a[4096], z[4096];
++    unsigned long long pos;
++    while( fgets( ligne, sizeof ligne, f ) )
++    {
++        if( sscanf( ligne, "%llu %4095s %4095s", &pos, a, z ) != 3 ) continue;
++        hpec_correctif_t c = { .pos = pos };
++        c.ancien = HPEC_Hex( a, &c.na ); c.nouveau = HPEC_Hex( z, &c.nz );
++        hpec_correctif_t *t = realloc( hpec_corr, ( hpec_ncorr + 1 ) * sizeof *t );
++        if( !c.ancien || !c.nouveau || !t ) { free( c.ancien ); free( c.nouveau ); if( t ) hpec_corr = t; continue; }
++        hpec_corr = t; hpec_corr[hpec_ncorr++] = c;
++    }
++    fclose( f );
++    msg_Dbg( p_demux, "HPEC correctifs : %zu chargés", hpec_ncorr );
++}
++
++static void HPEC_Corriger( demux_t *p_demux, uint64_t debut, uint8_t *b, int n )
++{
++    uint64_t fin = debut + (uint64_t)n;
++    for( size_t k = 0; k < hpec_ncorr; k++ )
++    {
++        hpec_correctif_t *c = &hpec_corr[k];
++        if( c->refuse ) continue;
++        uint64_t a = __MAX( debut, c->pos ), z = __MIN( fin, c->pos + c->na );     /* contrôle des anciens octets */
++        for( uint64_t i = a; i < z; i++ )
++            if( b[i - debut] != c->ancien[i - c->pos] )
++            {
++                c->refuse = true;
++                msg_Err( p_demux, "HPEC correctif à %"PRIu64" refusé : ce n'est pas le disque analysé", c->pos );
++                break;
++            }
++        if( c->refuse ) continue;
++        a = __MAX( debut, c->pos ); z = __MIN( fin, c->pos + c->nz );
++        for( uint64_t i = a; i < z; i++ ) b[i - debut] = c->nouveau[i - c->pos];
++        if( a < z && !c->vu ) { c->vu = true; msg_Dbg( p_demux, "HPEC correctif appliqué à %"PRIu64, c->pos ); }
++    }
++}
++
+ static int stream_cb_read( void *demux, void* buffer, int size )
+ {
+-    return vlc_stream_Read( ((demux_t *)demux)->s, buffer, size );
++    demux_t *p_demux = demux;
++    uint64_t debut = vlc_stream_Tell( p_demux->s );
++    int r = vlc_stream_Read( p_demux->s, buffer, size );
++    if( r > 0 && hpec_ncorr ) HPEC_Corriger( p_demux, debut, buffer, r );   /* HP Enhanced Collection */
++    return r;
+ }
+ 
+ /*****************************************************************************
+@@ -483,6 +604,8 @@ static int DemuxOpen ( vlc_object_t *p_this )
+     if( !forced && StreamProbeDVD( p_demux->s ) != VLC_SUCCESS )
+         return VLC_EGENERIC;
+ 
++    HPEC_ChargerCorrectifs( p_demux );            /* HP Enhanced Collection (v7) */
++
+     static dvdnav_stream_cb stream_cb =
+     {
+         .pf_seek = stream_cb_seek,
+@@ -527,6 +650,7 @@ static void Close( vlc_object_t *p_this )
+         msg_Warn( p_sys->p_vout, "removing dangling mouse DVD callbacks" );
+         var_DelCallback( p_sys->p_vout, "mouse-moved", EventMouse, p_demux );
+         var_DelCallback( p_sys->p_vout, "mouse-clicked", EventMouse, p_demux );
++        var_DelCallback( p_sys->p_vout, "mouse-button-down", HPEC_EventBouton, p_demux );
+     }
+ 
+     /* Stop still image handler */
+@@ -542,6 +666,10 @@ static void Close( vlc_object_t *p_this )
+     var_Destroy( p_demux->p_input, "color" );
+     var_Destroy( p_demux->p_input, "menu-palette" );
+ 
++    HPEC_SpuVider( p_sys );                      /* HP Enhanced Collection */
++    HPEC_ImageOublier( p_sys );
++    for( int i = 0; i < 32; i++ ) free( p_sys->hpec_spu[i].p_oct );
++
+     for( int i = 0; i < PS_TK_COUNT; i++ )
+     {
+         ps_track_t *tk = &p_sys->tk[i];
+@@ -747,6 +875,7 @@ static int Control( demux_t *p_demux, int i_query, va_list args )
+         {
+             pci_t *pci = dvdnav_get_current_nav_pci( p_sys->dvdnav );
+ 
++            p_sys->i_saut_joueur = mdate();      /* HP Enhanced Collection */
+             if( dvdnav_button_activate( p_sys->dvdnav, pci ) != DVDNAV_STATUS_OK )
+                 return VLC_EGENERIC;
+             ButtonUpdate( p_demux, true );
+@@ -757,8 +886,9 @@ static int Control( demux_t *p_demux, int i_query, va_list args )
+         {
+             pci_t *pci = dvdnav_get_current_nav_pci( p_sys->dvdnav );
+ 
+-            if( dvdnav_upper_button_select( p_sys->dvdnav, pci ) != DVDNAV_STATUS_OK )
+-                return VLC_EGENERIC;
++            /* HP Enhanced Collection : comme une télécommande — sans bouton, la flèche ne fait rien (VLC d'origine se
++             * rabattait alors sur avancer/reculer la vidéo ou changer le volume : input.c, ControlNav) */
++            dvdnav_upper_button_select( p_sys->dvdnav, pci );
+             break;
+         }
+ 
+@@ -766,8 +896,9 @@ static int Control( demux_t *p_demux, int i_query, va_list args )
+         {
+             pci_t *pci = dvdnav_get_current_nav_pci( p_sys->dvdnav );
+ 
+-            if( dvdnav_lower_button_select( p_sys->dvdnav, pci ) != DVDNAV_STATUS_OK )
+-                return VLC_EGENERIC;
++            /* HP Enhanced Collection : comme une télécommande — sans bouton, la flèche ne fait rien (VLC d'origine se
++             * rabattait alors sur avancer/reculer la vidéo ou changer le volume : input.c, ControlNav) */
++            dvdnav_lower_button_select( p_sys->dvdnav, pci );
+             break;
+         }
+ 
+@@ -775,8 +906,9 @@ static int Control( demux_t *p_demux, int i_query, va_list args )
+         {
+             pci_t *pci = dvdnav_get_current_nav_pci( p_sys->dvdnav );
+ 
+-            if( dvdnav_left_button_select( p_sys->dvdnav, pci ) != DVDNAV_STATUS_OK )
+-                return VLC_EGENERIC;
++            /* HP Enhanced Collection : comme une télécommande — sans bouton, la flèche ne fait rien (VLC d'origine se
++             * rabattait alors sur avancer/reculer la vidéo ou changer le volume : input.c, ControlNav) */
++            dvdnav_left_button_select( p_sys->dvdnav, pci );
+             break;
+         }
+ 
+@@ -784,31 +916,20 @@ static int Control( demux_t *p_demux, int i_query, va_list args )
+         {
+             pci_t *pci = dvdnav_get_current_nav_pci( p_sys->dvdnav );
+ 
+-            if( dvdnav_right_button_select( p_sys->dvdnav, pci ) != DVDNAV_STATUS_OK )
+-                return VLC_EGENERIC;
++            /* HP Enhanced Collection : comme une télécommande — sans bouton, la flèche ne fait rien (VLC d'origine se
++             * rabattait alors sur avancer/reculer la vidéo ou changer le volume : input.c, ControlNav) */
++            dvdnav_right_button_select( p_sys->dvdnav, pci );
+             break;
+         }
+ 
++        case DEMUX_NAV_POPUP:    /* v9 : libvlc (nos lecteurs de DVD-ROM) n'a que « popup » pour cette touche */
+         case DEMUX_NAV_MENU:
+         {
+-            if( dvdnav_menu_call( p_sys->dvdnav, DVD_MENU_Title )
+-                != DVDNAV_STATUS_OK )
+-            {
+-                msg_Warn( p_demux, "cannot select Title menu" );
+-                if( dvdnav_menu_call( p_sys->dvdnav, DVD_MENU_Root )
+-                    != DVDNAV_STATUS_OK )
+-                {
+-                    msg_Warn( p_demux, "cannot select Root menu" );
+-                    return VLC_EGENERIC;
+-                }
+-            }
+-            p_demux->info.i_update |=
+-                INPUT_UPDATE_TITLE | INPUT_UPDATE_SEEKPOINT;
+-            p_sys->cur_title = 0;
+-            p_sys->cur_seekpoint = 2;
++            /* HP Enhanced Collection : la touche « menu » du lecteur (Retour arrière dans le launcher) est un « Retour » :
++             * passer la vidéo en cours ; jamais d'appel aux menus du disque (on ne sort pas du jeu) */
++            HPEC_Retour( p_demux );
+             break;
+         }
+-
+         /* TODO implement others */
+         default:
+             return VLC_EGENERIC;
+@@ -859,6 +980,14 @@ static int Demux( demux_t *p_demux )
+         return -1;
+     }
+ 
++    /* HP Enhanced Collection : double-clic neutralisé dans les fenêtres vidéo (vérifié toutes les secondes : elles
++     * peuvent être recréées) */
++    if( mdate() - p_sys->i_sans_dblclk > CLOCK_FREQ )
++    {
++        p_sys->i_sans_dblclk = mdate();
++        HPEC_SansDoubleClic( p_demux );
++    }
++
+     switch( i_event )
+     {
+     case DVDNAV_BLOCK_OK:   /* mpeg block */
+@@ -870,12 +999,16 @@ static int Demux( demux_t *p_demux )
+         {
+             es_out_Control( p_demux->out, ES_OUT_RESET_PCR );
+             p_sys->b_reset_pcr = false;
++            p_sys->b_etages_vides = true;     /* HPEC */
+         }
+         DemuxBlock( p_demux, packet, i_len );
+         if( p_sys->i_vobu_index > 0 )
+         {
+             if( p_sys->i_vobu_flush == p_sys->i_vobu_index )
++            {
+                 DemuxForceStill( p_demux );
++                HPEC_ImageRepeter( p_demux );  /* HP Enhanced Collection */
++            }
+             p_sys->i_vobu_index++;
+         }
+         break;
+@@ -966,7 +1099,23 @@ static int Demux( demux_t *p_demux )
+             (dvdnav_audio_stream_change_event_t*)packet;
+         msg_Dbg( p_demux, "DVDNAV_AUDIO_STREAM_CHANGE" );
+         msg_Dbg( p_demux, "     - physical=%d", event->physical );
+-        /* TODO */
++        /* HP Enhanced Collection : suivre la piste son choisie par le disque (SetSTN audio) — VLC d'origine : TODO. La
++         * piste physique n est AC-3 (0xbd80+n), DTS (0xbd88+n), LPCM (0xbda0+n) ou MPEG (0xc0+n) : celle qui existe. */
++        if( event->physical >= 0 && event->physical < 8 )
++        {
++            const int ids[4] = { 0xbd80 + event->physical, 0xbd88 + event->physical,
++                                 0xbda0 + event->physical, 0xc0 + event->physical };
++            for( int k = 0; k < 4; k++ )
++            {
++                ps_track_t *tk = &p_sys->tk[ps_id_to_tk(ids[k])];
++                if( tk->b_configured && tk->es )
++                {
++                    msg_Dbg( p_demux, "HPEC AUDIO_STREAM_CHANGE : selection id=0x%x", ids[k] );
++                    es_out_Control( p_demux->out, ES_OUT_SET_ES, tk->es );
++                    break;
++                }
++            }
++        }
+         break;
+     }
+ 
+@@ -980,8 +1129,14 @@ static int Demux( demux_t *p_demux )
+         msg_Dbg( p_demux, "     - vtsN=%d", event->new_vtsN );
+         msg_Dbg( p_demux, "     - domain=%d", event->new_domain );
+ 
++        /* HP Enhanced Collection : la fin de la vidéo est jouée avant de supprimer les pistes */
++        HPEC_Vider( p_demux );
++
+         /* reset PCR */
+         es_out_Control( p_demux->out, ES_OUT_RESET_PCR );
++        p_sys->i_stc_decalage = 0; p_sys->i_fin_vobu = 0; p_sys->b_stc_attente = false;   /* HPEC : horloge neuve */
++        HPEC_ImageOublier( p_sys ); p_sys->b_etages_vides = true;
++        HPEC_SpuVider( p_sys );   /* les pistes vont être supprimées */
+ 
+         for( int i = 0; i < PS_TK_COUNT; i++ )
+         {
+@@ -1055,6 +1210,36 @@ static int Demux( demux_t *p_demux )
+         for( int i=0; i<PS_TK_COUNT; i++ )
+             p_sys->tk[i].i_next_block_flags |= BLOCK_FLAG_CELL_DISCONTINUITY;
+ 
++        /* HP Enhanced Collection : nouvelle chronologie sans saut signalé (donc sans remise à zéro par VLC ; l'horloge
++         * du disque reculait, VLC la jugeait « en retard », jetait son tampon et grossissait son délai) :
++         *  - cellule SUIVANTE du même PGC, à rupture d'horloge déclarée (« STC discontinuity »), lue d'un seul tenant :
++         *    recalée à la suite de la précédente, comme le prévoit la norme (enchaînement sans couture) ;
++         *  - tout autre cas (nouveau PGC décidé par les commandes du disque, cellule non consécutive, cellule à image
++         *    fixe) : traité comme un saut — la fin de ce qui est décodé est jouée, puis l'horloge est remise à zéro.
++         *    (Mesuré : recaler une image fixe la laissait noire — menu de l'aperçu du jeu de HP2.) */
++        {
++            const void *pgc = NULL;
++            int fixe = 0;
++            int stc = hpec_dvdnav_cellule_stc( p_sys->dvdnav, event->cellN, &pgc, &fixe );
++            bool b_suite = pgc == p_sys->p_hpec_pgc && event->cellN == p_sys->i_hpec_cellule + 1;
++            if( p_sys->i_fin_vobu > 0 )
++            {
++                if( stc == 1 && b_suite && fixe == 0 )
++                    p_sys->b_stc_attente = true;
++                else if( stc == 1 || !b_suite )
++                {
++                    HPEC_Vider( p_demux );
++                    es_out_Control( p_demux->out, ES_OUT_RESET_PCR );
++                    p_sys->i_stc_decalage = 0; p_sys->i_fin_vobu = 0; p_sys->b_stc_attente = false;
++                    p_sys->b_etages_vides = true;
++                    msg_Dbg( p_demux, "HPEC nouvelle chronologie : remise à zéro (cellule %d%s)", event->cellN,
++                             fixe ? ", image fixe" : "" );
++                }
++            }
++            p_sys->p_hpec_pgc = pgc;
++            p_sys->i_hpec_cellule = event->cellN;
++        }
++
+         /* FIXME is it correct or there is better way to know chapter change */
+         if( dvdnav_current_title_info( p_sys->dvdnav, &i_title,
+                                        &i_part ) == DVDNAV_STATUS_OK )
+@@ -1084,6 +1269,16 @@ static int Demux( demux_t *p_demux )
+         if( unlikely(!p_pci) )
+             break;
+         const pci_gi_t *p_pci_gi = &p_pci->pci_gi;
++        /* HP Enhanced Collection : recalage de la cellule à rupture d'horloge, puis fin de ce VOBU */
++        if( p_sys->b_stc_attente )
++        {
++            p_sys->b_stc_attente = false;
++            p_sys->i_stc_decalage = p_sys->i_fin_vobu - HPEC_PTM( p_pci_gi->vobu_s_ptm );
++            msg_Dbg( p_demux, "HPEC rupture d'horloge : cellule recalée de %"PRId64" ms",
++                     p_sys->i_stc_decalage / 1000 );
++        }
++        p_sys->i_fin_vobu = HPEC_PTM( p_pci_gi->vobu_e_ptm ) + p_sys->i_stc_decalage;
++        HPEC_ImageOublier( p_sys );
+         if( p_pci_gi->vobu_se_e_ptm != 0 && p_pci_gi->vobu_se_e_ptm < p_pci_gi->vobu_e_ptm )
+         {
+             const dsi_t *p_dsi = dvdnav_get_current_nav_dsi( p_sys->dvdnav );
+@@ -1096,6 +1291,7 @@ static int Demux( demux_t *p_demux )
+                 p_sys->i_vobu_flush = p_dsi_gi->vobu_2ndref_ea;
+             else if( p_dsi_gi->vobu_1stref_ea != 0 )
+                 p_sys->i_vobu_flush = p_dsi_gi->vobu_1stref_ea;
++            p_sys->b_image_isolee = p_sys->i_vobu_flush > 0;     /* HPEC : à confirmer par HPEC_ImageRepeter */
+         }
+ 
+ #ifdef DVDNAV_DEBUG
+@@ -1136,7 +1332,11 @@ static int Demux( demux_t *p_demux )
+         msg_Dbg( p_demux, "DVDNAV_HOP_CHANNEL" );
+         p_sys->i_vobu_index = 0;
+         p_sys->i_vobu_flush = 0;
++        HPEC_Vider( p_demux );      /* HP Enhanced Collection : la fin de la vidéo est jouée avant la remise à zéro */
+         es_out_Control( p_demux->out, ES_OUT_RESET_PCR );
++        p_sys->i_stc_decalage = 0; p_sys->i_fin_vobu = 0; p_sys->b_stc_attente = false;   /* saut : horloge neuve */
++        HPEC_ImageOublier( p_sys ); p_sys->b_etages_vides = true;
++        HPEC_SpuVider( p_sys );
+         break;
+ 
+     case DVDNAV_WAIT:
+@@ -1305,7 +1505,9 @@ static void ButtonUpdate( demux_t *p_demux, bool b_mode )
+     }
+ 
+     b_button_ok = false;
+-    if( i_button > 0 && i_title ==  0 )
++    /* HP Enhanced Collection : surbrillance aussi dans les TITRES (les DVD bonus Harry Potter ont leurs écrans de jeu
++     * à boutons dans des titres ; une platine les surligne, VLC d'origine ne le faisait que dans les menus) */
++    if( i_button > 0 )
+     {
+         pci_t *pci = dvdnav_get_current_nav_pci( p_sys->dvdnav );
+ 
+@@ -1358,7 +1560,22 @@ static void ESSubtitleUpdate( demux_t *p_demux )
+     ButtonUpdate( p_demux, false );
+ 
+     dvdnav_current_title_info( p_sys->dvdnav, &i_title, &i_part );
+-    if( i_title > 0 ) return;
++    (void)i_title; (void)i_part;
++    /* HP Enhanced Collection : la piste de sous-images du disque est suivie dans les TITRES aussi (VLC d'origine
++     * s'arrêtait ici dès que i_title > 0, et aucune piste n'était choisie : plus de surbrillance des boutons). Une piste
++     * MASQUÉE (bit 0x80 de libdvdnav : « seules les sous-images forcées ») est sélectionnée elle aussi : c'est elle qui
++     * porte les calques des boutons (sous-images forcées). */
++    /* HP Enhanced Collection : int8_t de libdvdnav — -1 = aucune ; une piste masquée (0x80) est NÉGATIVE (VLC
++     * d'origine la confondait avec « aucune » : plus aucune sous-image dans les titres où le disque masque sa piste,
++     * donc ni surbrillance ni noms — HP2 en français) */
++    bool b_masquee = i_spu != -1 && i_spu < 0;
++    msg_Dbg( p_demux, "HPEC sous-images : piste active %d (titre %d)%s", i_spu, i_title, b_masquee ? " masquée : forcées seulement" : "" );
++    if( i_spu != -1 ) i_spu = (uint8_t)i_spu & 0x1f;
++    if( p_sys->b_spu_forcees != b_masquee )
++    {
++        HPEC_SpuVider( p_sys );
++        p_sys->b_spu_forcees = b_masquee;
++    }
+ 
+     /* dvdnav_get_active_spu_stream sets (in)visibility flag as 0xF0 */
+     if( i_spu >= 0 && i_spu <= 0x1f )
+@@ -1366,6 +1583,7 @@ static void ESSubtitleUpdate( demux_t *p_demux )
+         ps_track_t *tk = &p_sys->tk[ps_id_to_tk(0xbd20 + i_spu)];
+ 
+         ESNew( p_demux, 0xbd20 + i_spu );
++        msg_Dbg( p_demux, "HPEC sous-images : sélection 0x%x, es %s", 0xbd20 + i_spu, tk->es ? "présent" : "ABSENT" );
+ 
+         /* be sure to unselect it (reset) */
+         if( tk->es )
+@@ -1435,7 +1653,7 @@ static int DemuxBlock( demux_t *p_demux, const uint8_t *p, int len )
+             int i_mux_rate;
+             if( !ps_pkt_parse_pack( p_pkt, &i_scr, &i_mux_rate ) )
+             {
+-                es_out_SetPCR( p_demux->out, i_scr + 1 );
++                es_out_SetPCR( p_demux->out, i_scr + 1 + p_sys->i_stc_decalage );   /* HPEC : recalé */
+                 if( i_mux_rate > 0 ) p_sys->i_mux_rate = i_mux_rate;
+             }
+             block_Release( p_pkt );
+@@ -1456,6 +1674,8 @@ static int DemuxBlock( demux_t *p_demux, const uint8_t *p, int len )
+                 if( tk->es &&
+                     !ps_pkt_parse_pes( VLC_OBJECT(p_demux), p_pkt, tk->i_skip ) )
+                 {
++                    if( p_pkt->i_pts > VLC_TICK_INVALID ) p_pkt->i_pts += p_sys->i_stc_decalage;   /* HPEC : recalé */
++                    if( p_pkt->i_dts > VLC_TICK_INVALID ) p_pkt->i_dts += p_sys->i_stc_decalage;
+                     int i_next_block_flags = tk->i_next_block_flags;
+                     tk->i_next_block_flags = 0;
+                     if( i_next_block_flags & BLOCK_FLAG_CELL_DISCONTINUITY )
+@@ -1468,7 +1688,24 @@ static int DemuxBlock( demux_t *p_demux, const uint8_t *p, int len )
+                         else tk->i_next_block_flags = BLOCK_FLAG_CELL_DISCONTINUITY;
+                     }
+                     p_pkt->i_flags |= i_next_block_flags;
+-                    es_out_Send( p_demux->out, tk->es, p_pkt );
++                    if( tk->fmt.i_cat == VIDEO_ES && p_pkt->i_buffer > 4 )    /* (4 octets : notre propre fin de séquence) */
++                    {                                                        /* HPEC : image isolée gardée pour la renvoyer */
++                        if( p_sys->b_image_isolee )
++                        {
++                            block_t *p_copie = block_Duplicate( p_pkt );
++                            if( p_copie )
++                            {
++                                p_copie->i_flags &= ~(BLOCK_FLAG_DISCONTINUITY | BLOCK_FLAG_CELL_DISCONTINUITY);
++                                if( !p_sys->p_image ) p_sys->pp_image = &p_sys->p_image;
++                                block_ChainLastAppend( &p_sys->pp_image, p_copie );
++                            }
++                        }
++                        else p_sys->b_etages_vides = false;
++                    }
++                    if( p_sys->b_spu_forcees && (i_id & 0xffe0) == 0xbd20 )
++                        HPEC_SpuFiltrer( p_demux, i_id & 0x1f, tk->es, p_pkt );   /* HPEC : forcées seulement */
++                    else
++                        es_out_Send( p_demux->out, tk->es, p_pkt );
+                 }
+                 else
+                 {
+@@ -1565,6 +1802,11 @@ static void ESNew( demux_t *p_demux, int i_id )
+             {
+                 b_select = true;
+             }
++            /* HP Enhanced Collection : la piste choisie par le disque passe devant les autres. ps.h donne la priorité
++             * ~id & 0x0F (0x80 = 15 > 0x82 = 13) : une piste créée APRÈS la nôtre, de priorité plus haute, était
++             * reprise par la sélection automatique de VLC (mesuré : narrateur anglais pendant l'animation de HP1) */
++            tk->fmt.i_priority = b_select ? ES_PRIORITY_SELECTABLE_MIN + 100 : ES_PRIORITY_SELECTABLE_MIN;
++            msg_Dbg( p_demux, "HPEC ESNew audio id=0x%x i_audio=%d select=%d", i_id, i_audio, b_select );
+         }
+     }
+     else if( tk->fmt.i_cat == SPU_ES )
+@@ -1585,12 +1827,14 @@ static void ESNew( demux_t *p_demux, int i_id )
+                 16 * sizeof( uint32_t ) );
+ 
+         /* We select only when we are not in the menu */
++        /* HP Enhanced Collection : piste masquée (bit 0x80) comprise — elle porte les sous-images forcées (boutons) */
+         dvdnav_current_title_info( p_sys->dvdnav, &i_title, &i_part );
+-        if( i_title > 0 &&
+-            dvdnav_get_active_spu_stream( p_sys->dvdnav ) == (i_id&0x1f) )
++        int i_active = dvdnav_get_active_spu_stream( p_sys->dvdnav );
++        if( i_title > 0 && i_active != -1 && ((uint8_t)i_active & 0x1f) == (i_id&0x1f) )
+         {
+             b_select = true;
+         }
++        msg_Dbg( p_demux, "HPEC ESNew spu id=0x%x titre=%d active=%d select=%d", i_id, i_title, i_active, b_select );
+     }
+ 
+     tk->fmt.i_id = i_id;
+@@ -1638,6 +1882,7 @@ static int EventMouse( vlc_object_t *p_vout, char const *psz_var,
+         assert( psz_var[6] == 'c' ); /* mouse-clicked */
+ 
+         ButtonUpdate( p_demux, true );
++        p_sys->i_saut_joueur = mdate();      /* HP Enhanced Collection : saut voulu, sans attente */
+         dvdnav_mouse_activate( p_sys->dvdnav, pci, x, y );
+     }
+     (void)p_vout;
+@@ -1657,6 +1902,7 @@ static int EventIntf( vlc_object_t *p_input, char const *psz_var,
+         {
+             var_DelCallback( p_sys->p_vout, "mouse-moved", EventMouse, p_demux );
+             var_DelCallback( p_sys->p_vout, "mouse-clicked", EventMouse, p_demux );
++            var_DelCallback( p_sys->p_vout, "mouse-button-down", HPEC_EventBouton, p_demux );
+             vlc_object_release( p_sys->p_vout );
+         }
+ 
+@@ -1665,6 +1911,8 @@ static int EventIntf( vlc_object_t *p_input, char const *psz_var,
+         {
+             var_AddCallback( p_sys->p_vout, "mouse-moved", EventMouse, p_demux );
+             var_AddCallback( p_sys->p_vout, "mouse-clicked", EventMouse, p_demux );
++            /* HP Enhanced Collection : clic droit = « Retour » */
++            var_AddCallback( p_sys->p_vout, "mouse-button-down", HPEC_EventBouton, p_demux );
+         }
+     }
+     (void) psz_var; (void) oldval;
+@@ -1718,3 +1966,217 @@ bailout:
+     vlc_close( fd );
+     return ret;
+ }
++
++/*****************************************************************************
++ * HP Enhanced Collection (2026-11-24) — ajouts au module DVD de VLC 3.0.24
++ *****************************************************************************/
++#include <vlc_mouse.h>
++#ifdef _WIN32
++# include <windows.h>
++#endif
++
++/* Avant une remise à zéro (ES_OUT_RESET_PCR vide les décodeurs, et un changement de VTS supprime les pistes) : laisser
++ * les décodeurs jouer ce qu'ils ont encore (jusqu'à 3 s), sauf si le joueur vient de demander le saut (clic, Entrée,
++ * Retour : dans la seconde et demie). VLC d'origine coupait ainsi la fin des vidéos avant chaque retour au menu. */
++static void HPEC_Vider( demux_t *p_demux )
++{
++    demux_sys_t *p_sys = p_demux->p_sys;
++    if( mdate() - p_sys->i_saut_joueur < CLOCK_FREQ * 3 / 2 )
++        return;
++    for( int i = 0; i < 150; i++ )
++    {
++        bool b_empty = true;
++        es_out_Control( p_demux->out, ES_OUT_GET_EMPTY, &b_empty );
++        if( b_empty )
++            break;
++        msleep( 20000 );
++    }
++}
++
++/* Unités de sous-image en cours de rassemblement : abandonnées (saut, changement de VTS ou de mode, fermeture) */
++static void HPEC_SpuVider( demux_sys_t *p_sys )
++{
++    for( int i = 0; i < 32; i++ )
++    {
++        if( p_sys->hpec_spu[i].p_chaine )
++            block_ChainRelease( p_sys->hpec_spu[i].p_chaine );
++        p_sys->hpec_spu[i].p_chaine = NULL;
++        p_sys->hpec_spu[i].i_oct = 0;
++    }
++}
++
++/* Image isolée : voir la structure demux_sys_t */
++static void HPEC_ImageOublier( demux_sys_t *p_sys )
++{
++    if( p_sys->p_image )
++        block_ChainRelease( p_sys->p_image );
++    p_sys->p_image = NULL;
++    p_sys->b_image_isolee = false;
++}
++
++/* Le VOBU vient d'être fermé (fin de séquence envoyée) : s'il contient UNE seule image (une trame complète, ou deux demi-
++ * trames) et que les étages de VLC n'étaient pas vides, la renvoyer. Étages vides : elle est sortie toute seule. */
++static void HPEC_ImageRepeter( demux_t *p_demux )
++{
++    demux_sys_t *p_sys = p_demux->p_sys;
++    ps_track_t *tk = &p_sys->tk[ps_id_to_tk( 0xe0 )];
++    block_t *p_image = p_sys->p_image ? block_ChainGather( p_sys->p_image ) : NULL;
++    bool b_vides = p_sys->b_etages_vides;
++    p_sys->p_image = NULL;
++    p_sys->b_image_isolee = false;
++    if( !p_image )
++        return;
++    p_sys->b_etages_vides = false;
++
++    int i_trames = 0;                                /* demi-trames : picture_structure 3 = trame complète */
++    for( size_t i = 0; i + 8 <= p_image->i_buffer; i++ )
++    {
++        const uint8_t *b = &p_image->p_buffer[i];
++        if( !b[0] && !b[1] && b[2] == 1 && b[3] == 0xB5 && (b[4] >> 4) == 8 )   /* picture coding extension */
++            i_trames += (b[6] & 3) == 3 ? 2 : 1;
++    }
++    if( i_trames == 2 && !b_vides && tk->es && p_image->i_pts > VLC_TICK_INVALID )
++    {
++        msg_Dbg( p_demux, "HPEC image isolée renvoyée (%zu octets)", p_image->i_buffer );
++        for( int n = 1; n <= HPEC_DOUBLES; n++ )
++        {
++            block_t *p_double = block_Duplicate( p_image );
++            if( !p_double )
++                break;
++            p_double->i_pts += n * CLOCK_FREQ / 25;
++            if( p_double->i_dts > VLC_TICK_INVALID )
++                p_double->i_dts += n * CLOCK_FREQ / 25;
++            es_out_Send( p_demux->out, tk->es, p_double );
++            DemuxForceStill( p_demux );
++        }
++    }
++    block_Release( p_image );
++}
++
++/* Une unité de sous-image (norme DVD : taille sur 2 octets, puis décalage de la 1re séquence de contrôle ; chaque
++ * séquence = délai, décalage de la suivante, commandes jusqu'à 0xFF) contient-elle la commande 0x00, affichage forcé ? */
++static bool HPEC_SpuForcee( const uint8_t *u, size_t n )
++{
++    if( n < 4 ) return false;
++    size_t k = ((size_t)u[2] << 8) | u[3];
++    for( int garde = 0; k + 4 <= n && garde < 32; garde++ )
++    {
++        size_t suiv = ((size_t)u[k + 2] << 8) | u[k + 3], i = k + 4;
++        while( i < n )
++        {
++            uint8_t c = u[i];
++            if( c == 0x00 ) return true;
++            else if( c == 0x01 || c == 0x02 ) i += 1;
++            else if( c == 0x03 || c == 0x04 ) i += 3;
++            else if( c == 0x05 ) i += 7;
++            else if( c == 0x06 ) i += 5;
++            else break;                                    /* 0xFF : fin de la séquence */
++        }
++        if( suiv == k ) break;
++        k = suiv;
++    }
++    return false;
++}
++
++/* Piste masquée : rassembler l'unité de sous-image paquet par paquet, puis la transmettre au décodeur seulement si
++ * elle est forcée ; sinon l'abandonner (sous-titre que le disque veut caché). */
++static void HPEC_SpuFiltrer( demux_t *p_demux, int n, es_out_id_t *es, block_t *p_pkt )
++{
++    demux_sys_t *p_sys = p_demux->p_sys;
++    typeof(p_sys->hpec_spu[0]) *s = &p_sys->hpec_spu[n];
++    if( s->i_oct + p_pkt->i_buffer > s->i_alloc )
++    {
++        size_t a = __MAX( s->i_alloc * 2, s->i_oct + p_pkt->i_buffer + 4096 );
++        uint8_t *q = realloc( s->p_oct, a );
++        if( !q ) { block_Release( p_pkt ); return; }
++        s->p_oct = q; s->i_alloc = a;
++    }
++    memcpy( s->p_oct + s->i_oct, p_pkt->p_buffer, p_pkt->i_buffer );
++    s->i_oct += p_pkt->i_buffer;
++    block_ChainAppend( &s->p_chaine, p_pkt );
++    if( s->i_oct < 2 ) return;
++    size_t taille = ((size_t)s->p_oct[0] << 8) | s->p_oct[1];
++    if( taille == 0 ) { block_ChainRelease( s->p_chaine ); s->p_chaine = NULL; s->i_oct = 0; return; }
++    if( s->i_oct < taille ) return;
++    block_t *b = s->p_chaine;
++    s->p_chaine = NULL;
++    bool b_forcee = HPEC_SpuForcee( s->p_oct, taille );
++    s->i_oct = 0;
++    if( !b_forcee ) { block_ChainRelease( b ); return; }
++    while( b )
++    {
++        block_t *suiv = b->p_next;
++        b->p_next = NULL;
++        es_out_Send( p_demux->out, es, b );
++        b = suiv;
++    }
++}
++
++/* « Retour » (clic droit, touche « menu » du lecteur) : passer la vidéo en cours — le disque enchaîne alors sur ce
++ * qu'il prévoit après elle (post-commandes du PGC : en général le menu d'où l'on venait). Sur un écran à boutons, rien :
++ * c'est le jeu qui décide. Lien « parent » du PGC (GoUp) d'abord, s'il existe. */
++static void HPEC_Retour( demux_t *p_demux )
++{
++    demux_sys_t *p_sys = p_demux->p_sys;
++    pci_t *pci = dvdnav_get_current_nav_pci( p_sys->dvdnav );
++    if( pci && pci->hli.hl_gi.btn_ns > 0 )
++        return;
++    p_sys->i_saut_joueur = mdate();
++    if( dvdnav_go_up( p_sys->dvdnav ) == DVDNAV_STATUS_OK )
++        return;
++    int32_t t0, pgc0, pg0, t, pgc, pg;
++    bool b_pos = dvdnav_current_title_program( p_sys->dvdnav, &t0, &pgc0, &pg0 ) == DVDNAV_STATUS_OK;
++    for( int i = 0; i < 64; i++ )
++    {
++        if( dvdnav_next_pg_search( p_sys->dvdnav ) != DVDNAV_STATUS_OK )
++            break;
++        if( !b_pos || dvdnav_current_title_program( p_sys->dvdnav, &t, &pgc, &pg ) != DVDNAV_STATUS_OK
++            || t != t0 || pgc != pgc0 )
++            break;
++    }
++}
++
++static int HPEC_EventBouton( vlc_object_t *p_vout, char const *psz_var,
++                             vlc_value_t oldval, vlc_value_t val, void *p_data )
++{
++    /* appui du bouton droit (passage de relâché à enfoncé) */
++    if( (val.i_int & (1 << MOUSE_BUTTON_RIGHT)) && !(oldval.i_int & (1 << MOUSE_BUTTON_RIGHT)) )
++        HPEC_Retour( (demux_t *)p_data );
++    (void)p_vout; (void)psz_var;
++    return VLC_SUCCESS;
++}
++
++#ifdef _WIN32
++/* Double-clic : Windows remplace le 2e clic rapide par WM_LBUTTONDBLCLK quand la classe a CS_DBLCLKS (fenêtres vidéo de
++ * VLC : modules/video_output/win32/events.c), et VLC en fait une bascule du plein écran — le clic est perdu pour le jeu.
++ * Sans CS_DBLCLKS, deux clics rapides sont deux clics. Même processus : le style de classe se change ici. */
++static void HPEC_Classe( HWND h )
++{
++    wchar_t nom[64];
++    if( GetClassNameW( h, nom, 64 ) && !wcsncmp( nom, L"VLC video", 9 ) )
++    {
++        ULONG_PTR s = GetClassLongPtrW( h, GCL_STYLE );
++        if( s & CS_DBLCLKS )
++            SetClassLongPtrW( h, GCL_STYLE, s & ~(ULONG_PTR)CS_DBLCLKS );
++    }
++}
++static BOOL CALLBACK HPEC_Enfant( HWND h, LPARAM l ) { (void)l; HPEC_Classe( h ); return TRUE; }
++static BOOL CALLBACK HPEC_Fenetre( HWND h, LPARAM l )
++{
++    DWORD pid = 0;
++    GetWindowThreadProcessId( h, &pid );
++    if( pid == GetCurrentProcessId() )
++    {
++        HPEC_Classe( h );
++        EnumChildWindows( h, HPEC_Enfant, l );
++    }
++    return TRUE;
++}
++#endif
++static void HPEC_SansDoubleClic( demux_t *p_demux )
++{
++    (void)p_demux;
++#ifdef _WIN32
++    EnumWindows( HPEC_Fenetre, 0 );
++#endif
++}

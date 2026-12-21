@@ -1,0 +1,96 @@
+name: "Deutsch — Ein Problem melden"
+description: "Ein Spiel oder der Launcher verhält sich nicht wie erwartet"
+labels: ["de"]
+body:
+  - type: markdown
+    attributes:
+      value: "Danke für Ihre Hilfe! Beschreiben Sie bitte nur ein Problem pro Meldung."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Modul, das nicht funktioniert hat"
+      options:
+        - "Accio (Installation eines Spiels, einer Mod oder eines Pakets)"
+        - "Depulso (Deinstallation)"
+        - "DVD-Agent (Disc wird von einem anderen PC gelesen)"
+        - "Ein bestimmtes Spiel"
+        - "Eine bestimmte Plattform"
+        - "Controller und Zubehör"
+        - "Installation oder erster Start des Launchers"
+        - "Anderes"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Betroffenes Spiel, falls vorhanden"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Plattform"
+      options:
+        - "Der Launcher selbst"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Version des Launchers"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Windows-Version"
+      options:
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "Ihr PC: Prozessor, Grafikkarte, Arbeitsspeicher"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Im Launcher geänderte Einstellungen"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Was passiert"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "Was Sie unmittelbar davor getan haben"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Bildschirmfoto und etwaige Fehlermeldung"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Vor dem Absenden"
+      options:
+        - label: "Ich hänge weder Spiele noch BIOS-Dateien noch Download-Links dafür an."
+          required: true
+        - label: "Ich habe meine Nachricht und meine Bildschirmfotos geprüft: Sie zeigen weder meinen Namen noch meine persönlichen Ordner."
+          required: true

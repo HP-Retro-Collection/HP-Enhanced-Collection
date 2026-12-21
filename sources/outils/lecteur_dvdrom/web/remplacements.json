@@ -1,0 +1,19 @@
+{
+  "_": "Programmes que les DVD-ROM InterActual lançaient (InterActual.Launch(chemin, arguments)) et ce que le launcher montre à la place. Aucun exécutable d'origine n'est lancé : leur contenu est extrait du disque par nos outils (lecteur_dvdrom\\extraire_swf.py, extraire_projecteur.py, ipix_dechiffrer.py) dans bonus_dvd\\<DVD>\\pc_extraits\\. « motif » s'applique au chemin (fin, sans tenir compte de la casse), « args » au premier argument. Types : « page » = page web du launcher ; « film » = lecteur_interactual.exe --film=<fichier Director> ; « projecteur » = lecteur_interactual.exe --projecteur=<projecteur relu comme données, moteur extrait à côté> ; « aucun » = mis de côté (rien ne se passe, consigné). « options » : arguments ajoutés au lecteur (« --economiseur » : s'arrête au moindre geste, comme un économiseur d'écran). La table est lue aussi par le lecteur InterActual lui-même (HP2, HP3, HP5 : pages jouées dans le lecteur).",
+  "HP1": [
+    {"motif": "/ipix/iplaunch.exe", "args": "ipix1", "type": "page", "cible": "/ipix.html?film=/bonus_dvd/HP1/pc_extraits/ipix/hog_fre.mp4", "titre": "Visite de Poudlard à 360°"},
+    {"motif": "/ipix/iplaunch.exe", "args": "ipix2", "type": "page", "cible": "/ipix.html?film=/bonus_dvd/HP1/pc_extraits/ipix/hag_fre.mp4", "titre": "La cabane de Hagrid à 360°"},
+    {"motif": "/screensaver/hpsnitch.exe", "type": "page", "cible": "/essai_ruffle.html?swf=/bonus_dvd/HP1/pc_extraits/economiseurs/hpsnitch.swf", "titre": "Économiseur d'écran : le Vif d'or"},
+    {"motif": "/screensaver/hp_owl.exe", "type": "page", "cible": "/essai_ruffle.html?swf=/bonus_dvd/HP1/pc_extraits/economiseurs/hp_owl.swf", "titre": "Économiseur d'écran : le Hibou"},
+    {"motif": "/wizard/hp_demo.exe", "type": "projecteur", "cible": "bonus_dvd\\HP1\\pc_extraits\\wizard\\hp_demo.exe", "titre": "Jeu de cartes à collectionner (démo, en anglais)"},
+    {"motif": "/remembrall/iplaunch.exe", "type": "projecteur", "cible": "bonus_dvd\\HP1\\pc_extraits\\remembrall\\start.exe", "titre": "Le Rappeltout"},
+    {"motif": "/ea/setup/iplaunch.exe", "type": "aucun", "titre": "Démo du jeu PC (EA)"},
+    {"motif": "/lego/iplaunch.exe", "type": "aucun", "titre": "LEGO Creator Harry Potter (démo)"}
+  ],
+  "HP2": [
+    {"motif": "/lang/fr/screensaver/hpscreen.exe", "type": "projecteur", "options": "--economiseur", "cible": "bonus_dvd\\HP2\\pc_extraits\\economiseur\\fr\\hpscreen_projecteur.exe", "titre": "Économiseur d'écran : Chambre des Secrets"},
+    {"motif": "/lang/en/screensaver/hpscreen.exe", "type": "projecteur", "options": "--economiseur", "cible": "bonus_dvd\\HP2\\pc_extraits\\economiseur\\en\\hpscreen_projecteur.exe", "titre": "Screen saver: Chamber of Secrets"},
+    {"motif": "/lang/nl/screensaver/hpscreen.exe", "type": "projecteur", "options": "--economiseur", "cible": "bonus_dvd\\HP2\\pc_extraits\\economiseur\\nl\\hpscreen_projecteur.exe", "titre": "Schermbeveiliging: De Geheime Kamer"},
+    {"motif": "/bin/ea/setup/iplaunch.exe", "type": "aucun", "titre": "Démo du jeu PC (EA)"}
+  ]
+}

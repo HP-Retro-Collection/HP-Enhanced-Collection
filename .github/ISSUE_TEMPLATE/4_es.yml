@@ -1,0 +1,96 @@
+name: "Español — Informar de un problema"
+description: "Un juego o el launcher no se comporta como debería"
+labels: ["es"]
+body:
+  - type: markdown
+    attributes:
+      value: "¡Gracias por su ayuda! Describa un solo problema por informe."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Módulo que no funcionaba"
+      options:
+        - "Accio (instalación de un juego, un mod o un pack)"
+        - "Depulso (desinstalación)"
+        - "Agente DVD (disco leído por otro PC)"
+        - "Un juego concreto"
+        - "Una plataforma concreta"
+        - "Mandos y accesorios"
+        - "Instalación o primer inicio del launcher"
+        - "Otro"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Juego afectado, si lo hay"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Plataforma"
+      options:
+        - "El propio launcher"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Versión del launcher"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Versión de Windows"
+      options:
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "Su PC: procesador, tarjeta gráfica, memoria"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Ajustes modificados en el launcher"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Qué ocurre"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "Qué hizo justo antes"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Captura de pantalla y mensaje de error, si lo hay"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Antes de enviar"
+      options:
+        - label: "No adjunto juegos ni BIOS, ni enlaces para descargarlos."
+          required: true
+        - label: "He revisado mi mensaje y mis capturas: no muestran ni mi nombre ni mis carpetas personales."
+          required: true

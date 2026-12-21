@@ -1,0 +1,2506 @@
+diff --git a/src/xenia/config.cc b/src/xenia/config.cc
+index cb6b80b..9b43009 100644
+--- a/src/xenia/config.cc
++++ b/src/xenia/config.cc
+@@ -160,7 +160,10 @@ void ReadGameConfig(const std::filesystem::path& file_path) {
+ 
+     const auto config_key_node = config.at_path(config_key);
+     if (config_key_node) {
+-      config_var->LoadConfigValue(config_key_node.node());
++      // HPEC (2026-12-03) : valeur PROPRE AU JEU (LoadGameConfigValue), et non valeur générale : sinon la sauvegarde
++      // du fichier général à la fermeture y recopiait les réglages du dernier jeu lancé (ex. la recopie « full » de
++      // HP pour Kinect imposée ensuite à tous les jeux 360).
++      config_var->LoadGameConfigValue(config_key_node.node());
+     }
+   }
+   XELOGI("Loaded game config: {}", file_path);
+diff --git a/src/xenia/cpu/backend/x64/x64_emitter.cc b/src/xenia/cpu/backend/x64/x64_emitter.cc
+index 694c92b..3ab7ea8 100644
+--- a/src/xenia/cpu/backend/x64/x64_emitter.cc
++++ b/src/xenia/cpu/backend/x64/x64_emitter.cc
+@@ -11,7 +11,13 @@
+ 
+ #include <stddef.h>
+ 
++#include <algorithm>
++#include <atomic>
++#include <chrono>
+ #include <climits>
++#include <cstdlib>
++#include <string>
++#include <vector>
+ #include <cstring>
+ 
+ #include "third_party/fmt/include/fmt/format.h"
+@@ -37,7 +43,9 @@
+ #include "xenia/cpu/hir/value.h"
+ #include "xenia/cpu/processor.h"
+ #include "xenia/cpu/symbol.h"
++#include "xenia/cpu/ppc/ppc_context.h"
+ #include "xenia/cpu/thread_state.h"
++#include "xenia/memory.h"
+ 
+ DEFINE_bool(debugprint_trap_log, false,
+             "Log debugprint traps to the active debugger", "CPU");
+@@ -53,6 +61,16 @@ DEFINE_bool(enable_incorrect_roundingmode_behavior, false,
+             "code. The workaround may cause reduced CPU performance but is a "
+             "more accurate emulation",
+             "x64");
++// HPEC (2026-12-03) : SONDE DE DIAGNOSTIC — à l'entrée de chaque fonction du jeu dont l'adresse tombe dans une des
++// plages (« 823BF100-823BF9FF,823AE220 »), noter dans le journal : adresse, retour (LR), r3 à r6, et les mots lus à
++// r3 + chaque déplacement de hpec_sondes_champs_r3 (« 31B4,31CC »). Au plus hpec_sondes_max relevés en tout.
++// Sert à suivre l'ordre des appels d'un jeu sans débogueur. Vide = aucune sonde (aucun coût).
++DEFINE_string(hpec_sondes, "", "Plages d'adresses de fonctions du jeu à sonder à l'entrée (debut-fin,...).", "CPU");
++DEFINE_string(hpec_sondes_champs_r3, "", "Déplacements (hexadécimal) à lire depuis r3 à chaque sonde (31B4,...).",
++              "CPU");
++DEFINE_uint32(hpec_sondes_max, 2000, "Nombre maximal de relevés des sondes (journal) ou relevés vidés de l'anneau.", "CPU");
++DEFINE_bool(hpec_sondes_anneau, false, "Sondes en mémoire (anneau vidé au plantage) au lieu du journal : minutage préservé.", "CPU");
++
+ DEFINE_uint32(align_all_basic_blocks, 0,
+               "Aligns the start of all basic blocks to N bytes. Only specify a "
+               "power of 2, 16 is the recommended value. Results in larger "
+@@ -106,6 +124,121 @@ X64Emitter::X64Emitter(X64Backend* backend, XbyakAllocator* allocator)
+           processor()->memory()->virtual_membase())) == 0;
+ }
+ 
++namespace {
++// HPEC : plages « debut-fin » ou adresses seules, en hexadécimal, séparées par des virgules
++std::vector<std::pair<uint32_t, uint32_t>> HpecLirePlages(const std::string& texte) {
++  std::vector<std::pair<uint32_t, uint32_t>> liste;
++  size_t i = 0;
++  while (i < texte.size()) {
++    size_t virgule = texte.find(',', i);
++    if (virgule == std::string::npos) virgule = texte.size();
++    const std::string morceau = texte.substr(i, virgule - i);
++    const size_t tiret = morceau.find('-');
++    const uint32_t a = uint32_t(std::strtoul(morceau.substr(0, tiret).c_str(), nullptr, 16));
++    const uint32_t b = tiret == std::string::npos
++                           ? a
++                           : uint32_t(std::strtoul(morceau.substr(tiret + 1).c_str(), nullptr, 16));
++    if (a) liste.emplace_back(a, std::max(a, b));
++    i = virgule + 1;
++  }
++  return liste;
++}
++}  // namespace
++
++bool HpecSondeVoulue(uint32_t adresse) {
++  if (cvars::hpec_sondes.empty()) return false;
++  static const auto plages = HpecLirePlages(cvars::hpec_sondes);
++  for (auto [a, b] : plages) {
++    if (adresse >= a && adresse <= b) return true;
++  }
++  return false;
++}
++
++namespace {
++// HPEC : anneau des derniers relevés (hpec_sondes_anneau) — rien n'est écrit pendant le jeu, l'anneau est vidé dans
++// le journal au plantage (xe::cpu::HpecViderAnneauSondes, appelée par emulator.cc), pour ne pas changer le minutage.
++struct HpecReleve {
++  uint64_t numero;
++  int64_t micro;  // heure (µs, horloge monotone)
++  uint32_t adresse, retour, fil, r3, r4, r5, r6;
++  uint32_t champs[4];
++};
++constexpr uint32_t kHpecAnneau = 8192;
++HpecReleve hpec_anneau[kHpecAnneau];
++std::atomic<uint64_t> hpec_anneau_suivant{0};
++}  // namespace
++
++uint64_t HpecSondeFonction(void* raw_context, uint64_t adresse) {
++  auto* c = reinterpret_cast<ppc::PPCContext*>(raw_context);
++  static const auto champs = HpecLirePlages(cvars::hpec_sondes_champs_r3);
++  const uint32_t r3 = uint32_t(c->r[3]);
++  auto* memoire = c->processor->memory();
++  uint32_t valeurs[4] = {0xDEADDEAD, 0xDEADDEAD, 0xDEADDEAD, 0xDEADDEAD};
++  for (size_t i = 0; i < champs.size() && i < 4; ++i) {
++    const uint32_t a = r3 + champs[i].first;
++    auto* tas = memoire->LookupHeap(a);
++    if (r3 && tas && tas->QueryRangeAccess(a, a + 3) != xe::memory::PageAccess::kNoAccess) {
++      valeurs[i] = xe::load_and_swap<uint32_t>(memoire->TranslateVirtual(a));
++    }
++  }
++  if (cvars::hpec_sondes_anneau) {
++    const uint64_t n = hpec_anneau_suivant.fetch_add(1);
++    HpecReleve& r = hpec_anneau[n % kHpecAnneau];
++    r = {n,
++         std::chrono::duration_cast<std::chrono::microseconds>(
++             std::chrono::steady_clock::now().time_since_epoch())
++             .count(),
++         uint32_t(adresse), uint32_t(c->lr), c->thread_id, r3, uint32_t(c->r[4]), uint32_t(c->r[5]),
++         uint32_t(c->r[6]), {valeurs[0], valeurs[1], valeurs[2], valeurs[3]}};
++    return 0;
++  }
++  static std::atomic<uint32_t> releves{0};
++  if (releves.fetch_add(1) >= cvars::hpec_sondes_max) return 0;
++  std::string lus;
++  for (size_t i = 0; i < champs.size() && i < 4; ++i) {
++    if (valeurs[i] != 0xDEADDEAD) lus += fmt::format(" [+{:X}]={:08X}", champs[i].first, valeurs[i]);
++  }
++  XELOGI("HPEC sonde {:08X} retour {:08X} r3 {:08X} r4 {:08X} r5 {:08X} r6 {:08X}{}", uint32_t(adresse),
++         uint32_t(c->lr), r3, uint32_t(c->r[4]), uint32_t(c->r[5]), uint32_t(c->r[6]), lus);
++  return 0;
++}
++
++}  // namespace x64
++}  // namespace backend
++
++// HPEC : note un événement de Xenia lui-même dans l'anneau (code = pseudo-adresse, ex. F0000001 = entrée dans
++// la libération d'un sémaphore) ; sans effet si l'anneau n'est pas actif
++void HpecAnneauNoter(uint32_t code, uint32_t fil, uint32_t a, uint32_t b) {
++  if (!cvars::hpec_sondes_anneau) return;
++  const uint64_t n = backend::x64::hpec_anneau_suivant.fetch_add(1);
++  auto& r = backend::x64::hpec_anneau[n % backend::x64::kHpecAnneau];
++  r = {n,
++       std::chrono::duration_cast<std::chrono::microseconds>(
++           std::chrono::steady_clock::now().time_since_epoch())
++           .count(),
++       code, 0, fil, a, b, 0, 0, {0, 0, 0, 0}};
++}
++
++// HPEC : vide dans le journal les hpec_sondes_max derniers relevés de l'anneau, du plus ancien au plus récent
++void HpecViderAnneauSondes() {
++  if (!cvars::hpec_sondes_anneau) return;
++  using backend::x64::hpec_anneau;
++  using backend::x64::kHpecAnneau;
++  const uint64_t fin = backend::x64::hpec_anneau_suivant.load();
++  const uint64_t nombre = std::min<uint64_t>({fin, kHpecAnneau, cvars::hpec_sondes_max});
++  XELOGE("HPEC anneau des sondes : {} relevés en tout, les {} derniers :", fin, nombre);
++  for (uint64_t n = fin - nombre; n < fin; ++n) {
++    const auto& r = hpec_anneau[n % kHpecAnneau];
++    XELOGE("HPEC anneau {} t {} fil {} {:08X} retour {:08X} r3 {:08X} r4 {:08X} r5 {:08X} r6 {:08X} champs {:08X} {:08X} "
++           "{:08X} {:08X}",
++           r.numero, r.micro, r.fil, r.adresse, r.retour, r.r3, r.r4, r.r5, r.r6, r.champs[0], r.champs[1], r.champs[2],
++           r.champs[3]);
++  }
++}
++
++namespace backend {
++namespace x64 {
++
+ X64Emitter::~X64Emitter() = default;
+ 
+ bool X64Emitter::Emit(GuestFunction* function, HIRBuilder* builder,
+@@ -236,6 +369,10 @@ bool X64Emitter::Emit(HIRBuilder* builder, EmitFunctionInfo& func_info) {
+         rdx);  // save time for end of function
+   }
+ #endif
++  // HPEC : sonde de diagnostic (hpec_sondes)
++  if (HpecSondeVoulue(current_guest_function_)) {
++    CallNative(&HpecSondeFonction, current_guest_function_);
++  }
+   // Safe now to do some tracing.
+   if (debug_info_flags_ & DebugInfoFlags::kDebugInfoTraceFunctions) {
+     // We require 32-bit addresses.
+diff --git a/src/xenia/cpu/backend/x64/x64_sequences.cc b/src/xenia/cpu/backend/x64/x64_sequences.cc
+index 29c885a..375824c 100644
+--- a/src/xenia/cpu/backend/x64/x64_sequences.cc
++++ b/src/xenia/cpu/backend/x64/x64_sequences.cc
+@@ -52,7 +52,10 @@ DEFINE_bool(inline_loadclock, false,
+             "Directly read cached guest clock without calling the LoadClock "
+             "method (it gets repeatedly updated by calls from other threads)",
+             "CPU");
+-DEFINE_bool(delay_via_maybeyield, false,
++// HPEC (2026-12-03) : allumé par défaut (allègement n° 1). L'instruction d'attente active des jeux (db16cyc) cède
++// alors la main (Sleep(0)) au lieu de tourner à vide : sur 2 cœurs, le fil qui attend un verrou ne vole plus le
++// temps du fil qui le détient. Image identique ; seul l'ordonnancement change. --delay_via_maybeyield=false = avant.
++DEFINE_bool(delay_via_maybeyield, true,
+             "implement the db16cyc instruction via MaybeYield, may improve "
+             "scheduling of guest threads",
+             "x64");
+diff --git a/src/xenia/cpu/xex_module.cc b/src/xenia/cpu/xex_module.cc
+index 0796b53..7e0c48a 100644
+--- a/src/xenia/cpu/xex_module.cc
++++ b/src/xenia/cpu/xex_module.cc
+@@ -11,7 +11,10 @@
+ 
+ #include "third_party/fmt/include/fmt/format.h"
+ 
++#include <algorithm>
++
+ #include "xenia/base/byte_order.h"
++#include "xenia/base/clock.h"
+ #include "xenia/base/cvar.h"
+ #include "xenia/base/logging.h"
+ #include "xenia/base/math.h"
+@@ -47,6 +50,15 @@ DEFINE_bool(
+     "finding/stress testing with the JIT",
+     "CPU");
+ 
++// HPEC (2026-12-03) : comme RPCS3, compiler AVANT le jeu tout le code qu'il a déjà exécuté lors des parties
++// précédentes (fonctions notées « was_resolved » dans cache_host/modules/<empreinte>/executable_addr_flags.bin),
++// au lieu de le compiler au fil de l'eau (à-coups aux chargements). Sans l'analyse heuristique de
++// enable_early_precompilation : seulement des fonctions réellement appelées.
++DEFINE_bool(hpec_precompiler_fonctions_connues, true,
++            "Before the game starts, compile every guest function it already ran in previous sessions (recorded in "
++            "the module info cache).",
++            "CPU");
++
+ DECLARE_bool(allow_plugins);
+ 
+ DECLARE_bool(disable_context_promotion);
+@@ -1200,6 +1212,7 @@ void XexModule::Precompile() {
+ 
+   info_cache_.Init(this);
+   PrecompileDiscoveredFunctions();
++  PrecompileKnownFunctions();  // HPEC : voir hpec_precompiler_fonctions_connues
+ }
+ bool XexModule::Unload() {
+   if (!loaded_) {
+@@ -1491,7 +1504,9 @@ void XexModule::PrecompileDiscoveredFunctions() {
+   }
+ }
+ void XexModule::PrecompileKnownFunctions() {
+-  if (!cvars::enable_early_precompilation) {
++  // HPEC : aussi actif avec hpec_precompiler_fonctions_connues (sans l'analyse heuristique « early »).
++  if (!cvars::enable_early_precompilation &&
++      !cvars::hpec_precompiler_fonctions_connues) {
+     return;
+   }
+   uint32_t start = 0;
+@@ -1500,6 +1515,8 @@ void XexModule::PrecompileKnownFunctions() {
+   if (!flags) {
+     return;
+   }
++  const uint64_t debut = xe::Clock::QueryHostTickCount();
++  uint32_t compilees = 0;
+   // maybe should pre-acquire global crit?
+   for (uint32_t i = 0; i < end; i++) {
+     if (flags[i].was_resolved) {
+@@ -1507,10 +1524,17 @@ void XexModule::PrecompileKnownFunctions() {
+       auto sym = processor_->LookupFunction(addr);
+ 
+       if (!sym || sym->status() != Symbol::Status::kDefined) {
+-        processor_->ResolveFunction(addr);
++        if (processor_->ResolveFunction(addr)) {
++          ++compilees;
++        }
+       }
+     }
+   }
++  if (compilees) {
++    XELOGI("HPEC précompilation : {} fonctions déjà rencontrées compilées avant le jeu en {} ms", compilees,
++           (xe::Clock::QueryHostTickCount() - debut) * 1000 /
++               std::max<uint64_t>(xe::Clock::QueryHostTickFrequency(), 1));
++  }
+ }
+ 
+ static uint32_t GetBLCalledFunction(XexModule* xexmod, uint32_t current_base,
+diff --git a/src/xenia/emulator.cc b/src/xenia/emulator.cc
+index 545b1aa..c8d5a0c 100644
+--- a/src/xenia/emulator.cc
++++ b/src/xenia/emulator.cc
+@@ -7,7 +7,14 @@
+  ******************************************************************************
+  */
+ 
++#include <cstdlib>
+ #include <ranges>
++#include <vector>
++#include <algorithm>
++#include <atomic>
++#include <cwchar>
++#include <memory>
++#include <thread>
+ 
+ #include "xenia/emulator.h"
+ 
+@@ -34,11 +41,14 @@
+ #include "xenia/cpu/backend/code_cache.h"
+ #include "xenia/cpu/backend/null_backend.h"
+ #include "xenia/cpu/cpu_flags.h"
++#include "xenia/cpu/ppc/ppc_opcode_info.h"
++#include "xenia/base/string_buffer.h"
+ #include "xenia/cpu/thread_state.h"
+ #include "xenia/gpu/command_processor.h"
+ #include "xenia/gpu/graphics_system.h"
+ #include "xenia/hid/input_driver.h"
+ #include "xenia/hid/input_system.h"
++#include "xenia/gpu/hpec_preparation.h"
+ #include "xenia/kernel/kernel_state.h"
+ #include "xenia/kernel/title_id_utils.h"
+ #include "xenia/kernel/user_module.h"
+@@ -95,6 +105,181 @@ DEFINE_int32(priority_class, 0,
+ 
+ DECLARE_int32(console_type);
+ 
++// HPEC (2026-12-02) : diagnostic — au plantage d'un jeu, désassembler ces plages de code et vider ces plages de
++// mémoire invitée (« 82A891F0-82A89400,820BE600-820BE700 »), sans avoir à recompiler pour chaque question.
++DEFINE_string(hpec_plages_code, "", "Plages de code invité à désassembler au plantage (debut-fin,...).",
++              "General");
++DEFINE_string(hpec_plages_memoire, "", "Plages de mémoire invitée à vider au plantage (debut-fin,...).",
++              "General");
++// HPEC (2026-12-03) : diagnostic — au plantage, chercher dans le code du jeu (82000000-83FFFFFF) les écritures
++// (stw, stwu, stb, sth, stfs, stfd) faites à ces déplacements (« 31B4,0024 ») : qui remplit tel champ d'une structure.
++DEFINE_string(hpec_cherche_deplacements, "",
++              "Déplacements (hexadécimal) dont chercher les écritures dans le code du jeu au plantage (31B4,...).",
++              "General");
++// HPEC (2026-12-03) : précharger les shaders et pipelines déjà vus AVANT de lancer le jeu (comme RPCS3), au lieu de
++// les créer en arrière-plan pendant que le jeu tourne (décors qui apparaissent par morceaux, son qui hache).
++DEFINE_bool(hpec_shaders_avant_jeu, true,
++            "Create every stored shader pipeline before the game starts (blocking), instead of in the background "
++            "while it runs.",
++            "GPU");
++
++// HPEC (2026-12-07, HPEC : « en chargement anticipé il faudra faire comme rpcs3 et afficher l'avancée du chargement, à
++// la place de ce bout de fenêtre dégueu à cheval entre bureau et plein écran ») : textes de l'ÉCRAN DE PRÉPARATION,
++// fournis par le launcher dans sa langue
++DEFINE_string(hpec_texte_preparation, "Preparing this game's graphics",
++              "Titre de l'écran de préparation des graphismes (pipelines créés avant le jeu).", "GPU");
++DEFINE_string(hpec_texte_preparation2, "", "Seconde ligne de l'écran de préparation des graphismes.", "GPU");
++
++#if XE_PLATFORM_WIN32 == 1
++namespace {
++// ÉCRAN DE PRÉPARATION : pendant la création des pipelines enregistrés AVANT le jeu (mesuré le 2026-12-07 : jusqu'à
++// plus de 12 min la première fois sur une HD 520 en ROV, cache du pilote froid), le fil de l'interface de Xenia ne
++// répond plus (son dessin attend le processeur de commandes). Un fil À PART tient une fenêtre noire au-dessus de tout,
++// sur l'écran principal (celui du jeu : le launcher le rend principal le temps de la partie), sans l'activer : titre,
++// seconde ligne, barre et « faits / total » (xe::gpu::hpec). Montrée seulement si la préparation dure plus de 0,7 s.
++class EcranPreparation {
++ public:
++  EcranPreparation() : fil_([this]() { Boucle(); }) {}
++  ~EcranPreparation() {
++    fin_ = true;
++    HWND h = hwnd_.load();
++    if (h) {
++      PostMessageW(h, WM_CLOSE, 0, 0);
++    }
++    if (fil_.joinable()) {
++      fil_.join();
++    }
++  }
++
++ private:
++  static std::wstring Large(const std::string& s) {
++    if (s.empty()) return std::wstring();
++    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0);
++    std::wstring w(size_t(n), L'\0');
++    MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), w.data(), n);
++    return w;
++  }
++  static void Peindre(HWND h) {
++    PAINTSTRUCT ps;
++    HDC dc = BeginPaint(h, &ps);
++    RECT r;
++    GetClientRect(h, &r);
++    int l = r.right - r.left, ht = r.bottom - r.top;
++    HDC mem = CreateCompatibleDC(dc);
++    HBITMAP bmp = CreateCompatibleBitmap(dc, l, ht);
++    HGDIOBJ ancien_bmp = SelectObject(mem, bmp);
++    FillRect(mem, &r, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
++    SetBkMode(mem, TRANSPARENT);
++    const COLORREF or_pale = RGB(232, 211, 160), or_fonce = RGB(201, 169, 106);
++    // tailles RELATIVES à la hauteur de l'écran (jamais de pixels en dur)
++    HFONT titre = CreateFontW(-ht / 20, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
++                              CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Palatino Linotype");
++    HFONT texte = CreateFontW(-ht / 38, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
++                              CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Palatino Linotype");
++    HGDIOBJ ancienne = SelectObject(mem, titre);
++    SetTextColor(mem, or_pale);
++    std::wstring t1 = Large(cvars::hpec_texte_preparation), t2 = Large(cvars::hpec_texte_preparation2);
++    RECT z = {0, ht * 36 / 100, l, ht * 46 / 100};
++    DrawTextW(mem, t1.c_str(), -1, &z, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
++    SelectObject(mem, texte);
++    SetTextColor(mem, or_fonce);
++    if (!t2.empty()) {
++      RECT z2 = {l / 10, ht * 47 / 100, l * 9 / 10, ht * 53 / 100};
++      DrawTextW(mem, t2.c_str(), -1, &z2, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
++    }
++    uint32_t total = xe::gpu::hpec::preparation_total.load(), faits = xe::gpu::hpec::preparation_faits.load();
++    if (total) {
++      if (faits > total) faits = total;
++      RECT barre = {l * 3 / 10, ht * 57 / 100, l * 7 / 10, ht * 57 / 100 + std::max(4, ht / 90)};
++      HBRUSH plein = CreateSolidBrush(or_fonce);
++      FrameRect(mem, &barre, plein);
++      RECT dedans = barre;
++      dedans.right = barre.left + int((barre.right - barre.left) * uint64_t(faits) / total);
++      FillRect(mem, &dedans, plein);
++      DeleteObject(plein);
++      wchar_t compte[64];
++      swprintf(compte, 64, L"%u / %u", faits, total);
++      RECT z3 = {0, barre.bottom + ht / 60, l, barre.bottom + ht / 60 + ht / 25};
++      SetTextColor(mem, or_pale);
++      DrawTextW(mem, compte, -1, &z3, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
++    }
++    BitBlt(dc, 0, 0, l, ht, mem, 0, 0, SRCCOPY);
++    SelectObject(mem, ancienne);
++    DeleteObject(titre);
++    DeleteObject(texte);
++    SelectObject(mem, ancien_bmp);
++    DeleteObject(bmp);
++    DeleteDC(mem);
++    EndPaint(h, &ps);
++  }
++  static LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM lp) {
++    switch (m) {
++      case WM_TIMER:
++        InvalidateRect(h, nullptr, FALSE);
++        return 0;
++      case WM_ERASEBKGND:
++        return 1;
++      case WM_PAINT:
++        Peindre(h);
++        return 0;
++      case WM_SETCURSOR:
++        SetCursor(nullptr);
++        return TRUE;
++      case WM_MOUSEACTIVATE:
++        return MA_NOACTIVATE;
++      case WM_CLOSE:
++        DestroyWindow(h);
++        return 0;
++      case WM_DESTROY:
++        PostQuitMessage(0);
++        return 0;
++    }
++    return DefWindowProcW(h, m, w, lp);
++  }
++  void Boucle() {
++    for (int i = 0; i < 7 && !fin_; ++i) Sleep(100);  // préparation courte : rien à montrer
++    if (fin_) return;
++    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
++    HINSTANCE inst = GetModuleHandleW(nullptr);
++    WNDCLASSEXW wc = {sizeof(wc)};
++    wc.lpfnWndProc = Proc;
++    wc.hInstance = inst;
++    wc.lpszClassName = L"HPEC_PreparationGraphismes";
++    RegisterClassExW(&wc);
++    MONITORINFO mi = {sizeof(mi)};
++    POINT o = {0, 0};
++    GetMonitorInfoW(MonitorFromPoint(o, MONITOR_DEFAULTTOPRIMARY), &mi);
++    const RECT& m = mi.rcMonitor;
++    HWND h = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, L"", WS_POPUP,
++                             m.left, m.top, m.right - m.left, m.bottom - m.top, nullptr, nullptr, inst, nullptr);
++    if (!h) return;
++    hwnd_ = h;
++    if (fin_) {
++      DestroyWindow(h);
++    } else {
++      SetTimer(h, 1, 250, nullptr);
++      ShowWindow(h, SW_SHOWNOACTIVATE);
++    }
++    MSG msg;
++    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
++      TranslateMessage(&msg);
++      DispatchMessageW(&msg);
++    }
++    hwnd_ = nullptr;
++  }
++  std::atomic<bool> fin_{false};
++  std::atomic<HWND> hwnd_{nullptr};
++  std::thread fil_;
++};
++}  // namespace
++#endif
++
++namespace xe {
++namespace cpu {
++void HpecViderAnneauSondes();  // HPEC : x64_emitter.cc (sondes en anneau)
++}  // namespace cpu
++}  // namespace xe
++
+ namespace xe {
+ using namespace xe::literals;
+ 
+@@ -142,6 +327,11 @@ Emulator::Emulator(const std::filesystem::path& command_line,
+     }
+   }
+ 
++#if XE_PLATFORM_WIN32 == 1
++  // HPEC (2026-12-07) : pas de fenêtre fantôme « (Ne répond pas) » de Windows par-dessus le plein écran pendant une
++  // préparation des graphismes (l'écran de préparation tient l'écran à la place)
++  DisableProcessWindowsGhosting();
++#endif
+ #if XE_PLATFORM_WIN32 == 1
+   // Show a disclaimer that links to the quickstart
+   // guide the first time they ever open the emulator
+@@ -1412,6 +1602,132 @@ bool Emulator::ExceptionCallback(Exception* ex) {
+         regs += fmt::format(" r{}={:08X}", i, uint32_t(c->r[i]));
+       }
+       XELOGE("Guest crash: lr {:08X}{}", uint32_t(c->lr), regs);
++
++      // HPEC (2026-12-02) : diagnostic — code du jeu autour de la faute, mémoire pointée par les registres et pile
++      // des appels, lus seulement là où la mémoire invitée est lisible (Harry Potter pour Kinect).
++      auto lisible = [this](uint32_t a, uint32_t taille) {
++        auto* tas = memory()->LookupHeap(a);
++        return a && tas &&
++               tas->QueryRangeAccess(a, a + taille - 1) != xe::memory::PageAccess::kNoAccess;
++      };
++      auto mot = [this](uint32_t a) {
++        return xe::load_and_swap<uint32_t>(memory()->TranslateVirtual(a));
++      };
++      const uint32_t pc_invite = gf ? gf->MapMachineCodeToGuestAddress(ex->pc()) : 0;
++      uint32_t debut = gf ? gf->address() : pc_invite;
++      uint32_t fin = (gf && gf->has_end_address()) ? gf->end_address() : pc_invite + 0x40;
++      if (pc_invite > debut + 0x600) debut = pc_invite - 0x600;
++      if (fin > pc_invite + 0x100) fin = pc_invite + 0x100;
++      XELOGE("HPEC fonction fautive {:08X}-{:08X}", gf ? gf->address() : 0,
++             (gf && gf->has_end_address()) ? gf->end_address() : 0);
++      for (uint32_t a = debut; a < fin && lisible(a, 4); a += 4) {
++        StringBuffer sb;
++        cpu::ppc::DisasmPPC(a, mot(a), &sb);
++        XELOGE("HPEC {}{:08X} {:08X} {}", a == pc_invite ? ">" : " ", a, mot(a), sb.to_string_view());
++      }
++      for (int i : {3, 4, 5, 6, 10, 11, 26, 27, 28, 29, 30, 31}) {
++        const uint32_t a = uint32_t(c->r[i]);
++        if (!lisible(a, 0x40)) continue;
++        std::string octets;
++        for (uint32_t k = 0; k < 0x40; k += 4) octets += fmt::format(" {:08X}", mot(a + k));
++        XELOGE("HPEC mémoire r{} {:08X} :{}", i, a, octets);
++      }
++      uint32_t sp = uint32_t(c->r[1]);
++      for (int n = 0; n < 32 && lisible(sp, 4); n++) {
++        const uint32_t chaine = mot(sp);
++        if (chaine <= sp || !lisible(chaine - 8, 8)) break;
++        XELOGE("HPEC pile {} : cadre {:08X} retour {:08X}", n, chaine, mot(chaine - 8));
++        sp = chaine;
++      }
++      // Code des appelants (avant chaque adresse de retour), pour voir d'où viennent les paramètres
++      sp = uint32_t(c->r[1]);
++      for (int n = 0; n < 6 && lisible(sp, 4); n++) {
++        const uint32_t chaine = mot(sp);
++        if (chaine <= sp || !lisible(chaine - 8, 8)) break;
++        const uint32_t retour = mot(chaine - 8);
++        // début de la fonction appelante : premier « mfspr r12, LR » (7D8802A6) en remontant, au plus 0x400 octets
++        uint32_t de = retour - 0x200, entree = 0;
++        for (uint32_t a = retour - 4; a + 0x400 > retour && lisible(a, 4); a -= 4) {
++          if (mot(a) == 0x7D8802A6u) { entree = a; break; }
++        }
++        if (entree && retour - entree <= 0x300) de = entree;
++        XELOGE("HPEC appelant {} : entrée {:08X}, code avant le retour {:08X}", n, entree, retour);
++        for (uint32_t a = de; a < retour + 8 && lisible(a, 4); a += 4) {
++          StringBuffer sb;
++          cpu::ppc::DisasmPPC(a, mot(a), &sb);
++          XELOGE("HPEC a{} {:08X} {:08X} {}", n, a, mot(a), sb.to_string_view());
++        }
++        // cadre de pile de l'appelant (registres sauvegardés, variables locales)
++        std::string octets;
++        for (uint32_t k = sp; k < chaine && k < sp + 0x100; k += 4) octets += fmt::format(" {:08X}", mot(k));
++        XELOGE("HPEC cadre {} {:08X} :{}", n, sp, octets);
++        sp = chaine;
++      }
++      // Plages demandées par les réglages hpec_plages_code / hpec_plages_memoire
++      auto plages = [](const std::string& texte) {
++        std::vector<std::pair<uint32_t, uint32_t>> liste;
++        size_t i = 0;
++        while (i < texte.size()) {
++          size_t virgule = texte.find(',', i);
++          if (virgule == std::string::npos) virgule = texte.size();
++          const std::string morceau = texte.substr(i, virgule - i);
++          const size_t tiret = morceau.find('-');
++          if (tiret != std::string::npos) {
++            const uint32_t a = uint32_t(std::strtoul(morceau.substr(0, tiret).c_str(), nullptr, 16));
++            const uint32_t b = uint32_t(std::strtoul(morceau.substr(tiret + 1).c_str(), nullptr, 16));
++            if (b > a && b - a <= 0x4000) liste.emplace_back(a & ~3u, b);
++          }
++          i = virgule + 1;
++        }
++        return liste;
++      };
++      for (auto [a0, b0] : plages(cvars::hpec_plages_code)) {
++        XELOGE("HPEC plage de code {:08X}-{:08X}", a0, b0);
++        for (uint32_t a = a0; a < b0 && lisible(a, 4); a += 4) {
++          StringBuffer sb;
++          cpu::ppc::DisasmPPC(a, mot(a), &sb);
++          XELOGE("HPEC p {:08X} {:08X} {}", a, mot(a), sb.to_string_view());
++        }
++      }
++      for (auto [a0, b0] : plages(cvars::hpec_plages_memoire)) {
++        for (uint32_t a = a0; a < b0 && lisible(a, 0x20); a += 0x20) {
++          std::string octets;
++          for (uint32_t k = 0; k < 0x20; k += 4) octets += fmt::format(" {:08X}", mot(a + k));
++          XELOGE("HPEC m {:08X} :{}", a, octets);
++        }
++      }
++      // Écritures à des déplacements donnés (réglage hpec_cherche_deplacements), dans tout le code du jeu
++      if (!cvars::hpec_cherche_deplacements.empty()) {
++        std::vector<uint32_t> deplacements;
++        size_t i = 0;
++        const std::string& texte = cvars::hpec_cherche_deplacements;
++        while (i < texte.size()) {
++          size_t virgule = texte.find(',', i);
++          if (virgule == std::string::npos) virgule = texte.size();
++          deplacements.push_back(uint32_t(std::strtoul(texte.substr(i, virgule - i).c_str(), nullptr, 16)) & 0xFFFF);
++          i = virgule + 1;
++        }
++        uint32_t trouvees = 0;
++        for (uint64_t a = 0x82000000ull; a < 0x84000000ull && trouvees < 300; a += 4) {
++          if ((a & 0xFFF) == 0 && !lisible(uint32_t(a), 0x1000)) {
++            a += 0xFFC;
++            continue;
++          }
++          const uint32_t w = mot(uint32_t(a));
++          const uint32_t op = w >> 26;
++          if (op != 36 && op != 37 && op != 38 && op != 44 && op != 52 && op != 54) continue;
++          for (uint32_t d : deplacements) {
++            if ((w & 0xFFFF) == d) {
++              StringBuffer sb;
++              cpu::ppc::DisasmPPC(uint32_t(a), w, &sb);
++              XELOGE("HPEC écrit {:08X} {:08X} {}", uint32_t(a), w, sb.to_string_view());
++              trouvees++;
++            }
++          }
++        }
++        XELOGE("HPEC recherche des écritures : {} trouvées", trouvees);
++      }
++      cpu::HpecViderAnneauSondes();
+     }
+     xe::FlushLog();
+   }
+@@ -1839,9 +2155,22 @@ X_STATUS Emulator::CompleteLaunch(const std::filesystem::path& path,
+   // gameplay starts, most cached pipelines should be compiled.
+   if (graphics_system_) {
+     on_shader_storage_initialization(true);
++    // HPEC : hpec_shaders_avant_jeu → tout créer avant de lancer le jeu (bloquant) — le rendu au fil de l'eau casse
++    // l'image (HP5 : logo absent, parchemin noir) ; progression affichée par l'écran de préparation (2026-12-07).
++#if XE_PLATFORM_WIN32 == 1
++    std::unique_ptr<EcranPreparation> ecran_preparation;
++    if (cvars::hpec_shaders_avant_jeu) {
++      xe::gpu::hpec::preparation_total = 0;
++      xe::gpu::hpec::preparation_faits = 0;
++      ecran_preparation = std::make_unique<EcranPreparation>();
++    }
++#endif
+     graphics_system_->InitializeShaderStorage(
+-        cache_root_, title_id_.value(), false,
++        cache_root_, title_id_.value(), cvars::hpec_shaders_avant_jeu,
+         [this]() { on_shader_storage_initialization(false); });
++#if XE_PLATFORM_WIN32 == 1
++    ecran_preparation.reset();
++#endif
+   }
+ 
+   auto main_thread = kernel_state_->LaunchModule(module);
+diff --git a/src/xenia/gpu/command_processor.cc b/src/xenia/gpu/command_processor.cc
+index eadd8f5..c7b8609 100644
+--- a/src/xenia/gpu/command_processor.cc
++++ b/src/xenia/gpu/command_processor.cc
+@@ -9,6 +9,8 @@
+ 
+ #include "xenia/gpu/command_processor.h"
+ 
++#include <thread>
++
+ #include "third_party/fmt/include/fmt/format.h"
+ #include "xenia/base/byte_stream.h"
+ #include "xenia/base/clock.h"
+@@ -45,6 +47,17 @@ DEFINE_bool(
+     "of the guest thread that wrote the new read position.",
+     "Logging");
+ 
++// HPEC (2026-12-03) : allègement n° 3. Nombre de tours d'attente active (Sleep(0)) du fil graphique quand le jeu
++// ne lui a rien envoyé, avant de dormir sur l'événement. -1 = automatique : 500 (valeur d'origine) à partir de 8
++// processeurs logiques, 32 en dessous (sur 2 cœurs, ces tours volent le temps des fils du jeu). Rendu identique.
++// RETIRÉ le 2026-12-03 : avec 32 tours, le fil graphique peut prendre jusqu'à 2 ms de retard sur les ordres du jeu,
++// ce qui révèle une course entre deux fils de HP6 (454107FA) : fin de dessin découpé (EndTiling) sans
++// début → pointeur vide → plantage au début de la vidéo d'intro (MESURÉ : 6 plantages sur 8 à 32 tours, 0 sur 4 à
++// 500 ; sondes hpec_sondes, xenia_hp6_*.log). -1 = 500, la valeur d'origine de Xenia, pour tous les PC.
++DEFINE_int32(gpu_attente_active_tours, -1,
++             "HPEC : tours d'attente active du fil graphique avant de dormir (-1 = 500, valeur d'origine).",
++             "GPU");
++
+ DEFINE_bool(clear_memory_page_state, false,
+             "Refresh state of memory pages to enable gpu written data. (Use "
+             "for 'Team Ninja' Games to fix missing character models)",
+@@ -370,9 +383,13 @@ void CommandProcessor::WorkerThreadMain() {
+       // event is too high.
+       PrepareForWait();
+       uint32_t loop_count = 0;
++      static const uint32_t tours_max =
++          cvars::gpu_attente_active_tours >= 0
++              ? uint32_t(cvars::gpu_attente_active_tours)
++              : 500u;  // HPEC : valeur d'origine (voir gpu_attente_active_tours)
+       do {
+         // If we spin around too much, revert to a "low-power" state.
+-        if (loop_count > 500) {
++        if (loop_count > tours_max) {
+           constexpr int wait_time_ms = 2;
+           xe::threading::Wait(write_ptr_index_event_.get(), true,
+                               std::chrono::milliseconds(wait_time_ms));
+diff --git a/src/xenia/gpu/d3d12/d3d12_command_processor.cc b/src/xenia/gpu/d3d12/d3d12_command_processor.cc
+index 9130616..49c381b 100644
+--- a/src/xenia/gpu/d3d12/d3d12_command_processor.cc
++++ b/src/xenia/gpu/d3d12/d3d12_command_processor.cc
+@@ -877,8 +877,10 @@ bool D3D12CommandProcessor::SetupContext() {
+ 
+   // Hybrid RTV queries count pre-test coverage in the pixel shader and clear
+   // their counter slot with WriteBufferImmediate, so they need CommandList2.
++  // HPEC : et la carte doit ACCEPTER WriteBufferImmediate sur une liste directe (OPTIONS3), sinon appel invalide.
+   zpd_hybrid_supported_ = cvars::occlusion_query_full_counters &&
+                           command_list_2_ &&
++                          provider.IsWriteBufferImmediateDirectSupported() &&
+                           render_target_cache_->GetPath() ==
+                               RenderTargetCache::Path::kHostRenderTargets;
+ 
+@@ -3842,6 +3844,7 @@ bool D3D12CommandProcessor::BeginSubmission(bool is_guest_command) {
+   HRESULT device_removed_reason = device->GetDeviceRemovedReason();
+   if (FAILED(device_removed_reason)) {
+     device_removed_ = true;
++    GetD3D12Provider().HpecReleveDred("processeur de commandes");
+     graphics_system_->OnHostGpuLossFromAnyThread(device_removed_reason !=
+                                                  DXGI_ERROR_DEVICE_REMOVED);
+     return false;
+@@ -5879,8 +5882,10 @@ void D3D12CommandProcessor::EnsureQueryResources() {
+   zpd_rov_path_ = rov_path;
+   // The counter clear uses WriteBufferImmediate, so only initialize when
+   // CommandList2 is available.
++  // HPEC : même condition de capacité que ci-dessus (OPTIONS3, liste directe).
+   bool can_initialize_counter =
+-      (rov_path || zpd_hybrid_supported_) && command_list_2_;
++      (rov_path || zpd_hybrid_supported_) && command_list_2_ &&
++      GetD3D12Provider().IsWriteBufferImmediateDirectSupported();
+ 
+   ID3D12Resource* counter_buffer = nullptr;
+   uint32_t counter_capacity = 0;
+diff --git a/src/xenia/gpu/d3d12/pipeline_cache.cc b/src/xenia/gpu/d3d12/pipeline_cache.cc
+index 1bc341c..dabf8bb 100644
+--- a/src/xenia/gpu/d3d12/pipeline_cache.cc
++++ b/src/xenia/gpu/d3d12/pipeline_cache.cc
+@@ -32,6 +32,7 @@
+ #include "xenia/gpu/dxbc.h"
+ #include "xenia/gpu/dxbc_shader_translator.h"
+ #include "xenia/gpu/gpu_flags.h"
++#include "xenia/gpu/hpec_preparation.h"
+ #include "xenia/gpu/pipeline_util.h"
+ #include "xenia/gpu/registers.h"
+ #include "xenia/gpu/xenos.h"
+@@ -54,6 +55,15 @@ DEFINE_int32(
+     "the number of threads explicitly (up to the number of logical CPU cores), "
+     "0 to disable multithreaded pipeline creation.",
+     "D3D12");
++// HPEC (2026-12-07) : CACHE DISQUE DES PIPELINES COMPILÉS (comme RPCS3). MESURÉ sur la HD 520 (pilote Intel
++// 31.0.101.2115) : LEGO 1-4 en ROV, 375 pipelines → 19 min, et AUTANT au lancement suivant (ni Xenia ni le pilote ne
++// gardaient la compilation). Chaque pipeline créé est enregistré sous sa forme compilée (GetCachedBlob) dans
++// cache_host\pso_d3d12\<clé>.pso, clé = empreinte de sa description et de ses shaders ; au lancement suivant, la forme
++// est redonnée au pilote (CachedPSO). Pilote changé ou forme refusée : création normale, fichier remplacé.
++DEFINE_bool(hpec_cache_pso, true,
++            "Keep compiled Direct3D 12 pipelines on disk (cache_host/pso_d3d12) and reuse them at the next launch.",
++            "D3D12");
++
+ DEFINE_bool(d3d12_tessellation_wireframe, false,
+             "Display tessellated surfaces as wireframe for debugging.",
+             "D3D12");
+@@ -450,6 +460,7 @@ void PipelineCache::InitializeShaderStorage(
+       pipelines_.emplace(pipeline_stored_description.description_hash,
+                          new_pipeline);
+       COUNT_profile_set("gpu/pipeline_cache/pipelines", pipelines_.size());
++      hpec::preparation_total.fetch_add(1, std::memory_order_relaxed);  // HPEC : progression
+       if (!creation_threads_.empty()) {
+         // Submit the pipeline for creation to any available thread.
+         {
+@@ -461,6 +472,7 @@ void PipelineCache::InitializeShaderStorage(
+         new_pipeline->state.store(
+             CreateD3D12Pipeline(pipeline_runtime_description),
+             std::memory_order_release);
++        hpec::preparation_faits.fetch_add(1, std::memory_order_relaxed);  // HPEC : progression
+       }
+       ++pipelines_created;
+     }
+@@ -3302,8 +3314,68 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
+   // Create the D3D12 pipeline state object.
+   ID3D12Device* device = command_processor_.GetD3D12Provider().GetDevice();
+   ID3D12PipelineState* state;
++  // HPEC : forme compilée gardée sur disque (voir hpec_cache_pso)
++  std::filesystem::path fichier_pso;
++  std::vector<uint8_t> forme;
++  if (cvars::hpec_cache_pso) {
++    std::vector<uint8_t> cle(reinterpret_cast<const uint8_t*>(&description),
++                             reinterpret_cast<const uint8_t*>(&description) + sizeof(description));
++    for (const D3D12_SHADER_BYTECODE* b : {&state_desc.VS, &state_desc.HS, &state_desc.DS, &state_desc.GS, &state_desc.PS}) {
++      uint32_t n = uint32_t(b->BytecodeLength);
++      cle.insert(cle.end(), reinterpret_cast<const uint8_t*>(&n), reinterpret_cast<const uint8_t*>(&n) + 4);
++      if (b->pShaderBytecode && n) {
++        cle.insert(cle.end(), static_cast<const uint8_t*>(b->pShaderBytecode),
++                   static_cast<const uint8_t*>(b->pShaderBytecode) + n);
++      }
++    }
++    fichier_pso = xe::filesystem::GetExecutableFolder() / "cache_host" / "pso_d3d12" /
++                  fmt::format("{:016X}.pso", XXH3_64bits(cle.data(), cle.size()));
++    FILE* f = xe::filesystem::OpenFile(fichier_pso, "rb");
++    if (f) {
++      std::fseek(f, 0, SEEK_END);
++      long taille = std::ftell(f);
++      std::fseek(f, 0, SEEK_SET);
++      if (taille > 0) {
++        forme.resize(size_t(taille));
++        if (std::fread(forme.data(), 1, forme.size(), f) != forme.size()) forme.clear();
++      }
++      std::fclose(f);
++    }
++    if (!forme.empty()) {
++      state_desc.CachedPSO.pCachedBlob = forme.data();
++      state_desc.CachedPSO.CachedBlobSizeInBytes = forme.size();
++    }
++  }
+   HRESULT hr =
+       device->CreateGraphicsPipelineState(&state_desc, IID_PPV_ARGS(&state));
++  if (FAILED(hr) && state_desc.CachedPSO.pCachedBlob) {
++    // forme refusée (pilote changé…) : création complète, la forme sera réenregistrée
++    state_desc.CachedPSO = {};
++    forme.clear();
++    hr = device->CreateGraphicsPipelineState(&state_desc, IID_PPV_ARGS(&state));
++  }
++  if (SUCCEEDED(hr) && cvars::hpec_cache_pso && forme.empty() && !fichier_pso.empty()) {
++    ID3DBlob* compilee = nullptr;
++    if (SUCCEEDED(state->GetCachedBlob(&compilee)) && compilee) {
++      std::error_code ec;
++      std::filesystem::create_directories(fichier_pso.parent_path(), ec);
++      std::filesystem::path provisoire = fichier_pso;
++      provisoire += fmt::format(".{}", std::hash<std::thread::id>{}(std::this_thread::get_id()));
++      FILE* f = xe::filesystem::OpenFile(provisoire, "wb");
++      if (f) {
++        bool ok = std::fwrite(compilee->GetBufferPointer(), 1, compilee->GetBufferSize(), f) ==
++                  compilee->GetBufferSize();
++        std::fclose(f);
++        if (ok) {
++          std::filesystem::rename(provisoire, fichier_pso, ec);
++        }
++        if (!ok || ec) {
++          std::filesystem::remove(provisoire, ec);
++        }
++      }
++      compilee->Release();
++    }
++  }
+   if (FAILED(hr)) {
+     if (runtime_description.pixel_shader != nullptr) {
+       XELOGE(
+@@ -3424,6 +3496,7 @@ void PipelineCache::CreationThread(size_t thread_index) {
+     // Create the D3D12 pipeline state object.
+     ID3D12PipelineState* new_state =
+         CreateD3D12Pipeline(pipeline_to_create->description);
++    hpec::preparation_faits.fetch_add(1, std::memory_order_relaxed);  // HPEC : progression
+ 
+     // Store the pipeline. If creation failed, state stays nullptr and draws
+     // will be skipped.
+@@ -3473,6 +3546,7 @@ void PipelineCache::CreateQueuedPipelinesOnProcessorThread() {
+ 
+     ID3D12PipelineState* new_state =
+         CreateD3D12Pipeline(pipeline_to_create->description);
++    hpec::preparation_faits.fetch_add(1, std::memory_order_relaxed);  // HPEC : progression
+ 
+     // Store the pipeline. If creation failed, state stays nullptr.
+     if (new_state != nullptr) {
+diff --git a/src/xenia/gpu/graphics_system.cc b/src/xenia/gpu/graphics_system.cc
+index 059fee0..baa2ab9 100644
+--- a/src/xenia/gpu/graphics_system.cc
++++ b/src/xenia/gpu/graphics_system.cc
+@@ -18,6 +18,7 @@
+ #include "xenia/config.h"
+ #include "xenia/gpu/command_processor.h"
+ #include "xenia/gpu/gpu_flags.h"
++#include "xenia/gpu/hpec_preparation.h"
+ #include "xenia/kernel/kernel_state.h"
+ #include "xenia/ui/graphics_provider.h"
+ #include "xenia/ui/window.h"
+@@ -39,6 +40,12 @@ DEFINE_bool(
+ namespace xe {
+ namespace gpu {
+ 
++// HPEC (2026-12-07) : progression de la préparation des graphismes (hpec_preparation.h)
++namespace hpec {
++std::atomic<uint32_t> preparation_total{0};
++std::atomic<uint32_t> preparation_faits{0};
++}  // namespace hpec
++
+ // Nvidia Optimus/AMD PowerXpress support.
+ // These exports force the process to trigger the discrete GPU in multi-GPU
+ // systems.
+diff --git a/src/xenia/gpu/hpec_preparation.h b/src/xenia/gpu/hpec_preparation.h
+new file mode 100644
+index 0000000..4841118
+--- /dev/null
++++ b/src/xenia/gpu/hpec_preparation.h
+@@ -0,0 +1,19 @@
++// HPEC (2026-12-07) : PROGRESSION DE LA PRÉPARATION DES GRAPHISMES (pipelines enregistrés créés AVANT le jeu,
++// hpec_shaders_avant_jeu), affichée par emulator.cc comme RPCS3 (« pipelines X sur Y »). Compteurs définis dans
++// graphics_system.cc ; total augmenté à chaque pipeline mis en file, faits à chaque pipeline créé (réussi ou non).
++#ifndef XENIA_GPU_HPEC_PREPARATION_H_
++#define XENIA_GPU_HPEC_PREPARATION_H_
++
++#include <atomic>
++#include <cstdint>
++
++namespace xe {
++namespace gpu {
++namespace hpec {
++extern std::atomic<uint32_t> preparation_total;
++extern std::atomic<uint32_t> preparation_faits;
++}  // namespace hpec
++}  // namespace gpu
++}  // namespace xe
++
++#endif  // XENIA_GPU_HPEC_PREPARATION_H_
+diff --git a/src/xenia/hid/input_system.cc b/src/xenia/hid/input_system.cc
+index b5224f5..6daa824 100644
+--- a/src/xenia/hid/input_system.cc
++++ b/src/xenia/hid/input_system.cc
+@@ -32,6 +32,30 @@ DEFINE_double(
+     right_stick_deadzone_percentage, 0.0,
+     "Defines deadzone level for right stick. Allowed range [0.0-1.0].", "HID");
+ 
++// HPEC (2026-12-03, HPEC) : clavier et souris EN PLUS des manettes dans les jeux à plusieurs. Le launcher met le
++// clavier sur le joueur choisi (--keyboard_user_index) et donne le même numéro ici : les pilotes de MANETTE (XInput,
++// SDL) ne voient plus ce joueur, et leurs manettes prennent les joueurs suivants (clavier joueur 1 : manette 1 =
++// joueur 2 ; clavier joueur 2 : manette 1 = joueur 1, manette 2 = joueur 3). -1 : comportement d'origine.
++DEFINE_int32(hpec_place_du_clavier, -1,
++             "HPEC : joueur (0-3) reserve au clavier ; les manettes prennent les autres, dans l'ordre. -1 : aucun.",
++             "HID");
++
++// joueur du jeu → numéro de manette pour un pilote de manette ; faux : ce joueur est celui du clavier
++static bool HpecVersManette(uint32_t user_index, uint32_t* manette) {
++  const int32_t place = cvars::hpec_place_du_clavier;
++  *manette = user_index;
++  if (place < 0 || place >= XUserMaxUserCount || user_index >= XUserMaxUserCount) return true;
++  if (user_index == static_cast<uint32_t>(place)) return false;
++  if (user_index > static_cast<uint32_t>(place)) *manette = user_index - 1;
++  return true;
++}
++// numéro de manette → joueur du jeu (frappes rendues par un pilote de manette)
++static uint32_t HpecVersJoueur(uint32_t manette) {
++  const int32_t place = cvars::hpec_place_du_clavier;
++  if (place < 0 || place >= XUserMaxUserCount || manette >= XUserMaxUserCount) return manette;
++  return manette >= static_cast<uint32_t>(place) ? manette + 1 : manette;
++}
++
+ InputSystem::InputSystem(xe::ui::Window* window) : window_(window) {
+ #ifdef XE_PLATFORM_WIN32
+   portal_ = std::make_unique<HardwarePortal>();
+@@ -72,7 +96,9 @@ void InputSystem::UpdateUsedSlot(InputDriver* driver, uint8_t slot,
+ 
+   if (driver) {
+     X_INPUT_CAPABILITIES capabilities = {};
+-    const X_RESULT result = driver->GetCapabilities(slot, 0, &capabilities);
++    uint32_t manette;                                   // HPEC : place du clavier
++    if (!HpecVersManette(slot, &manette)) return;
++    const X_RESULT result = driver->GetCapabilities(manette, 0, &capabilities);
+     if (result != X_STATUS_SUCCESS) {
+       return;
+     }
+@@ -104,7 +130,12 @@ X_RESULT InputSystem::GetCapabilities(uint32_t user_index, uint32_t flags,
+   std::vector<InputDriver*> filtered_drivers = FilterDrivers(flags);
+ 
+   for (auto& driver : filtered_drivers) {
+-    X_RESULT result = driver->GetCapabilities(user_index, flags, out_caps);
++    uint32_t index = user_index;                        // HPEC : place du clavier
++    if (driver->GetInputType() != InputType::Keyboard &&
++        !HpecVersManette(user_index, &index)) {
++      continue;
++    }
++    X_RESULT result = driver->GetCapabilities(index, flags, out_caps);
+     if (result == X_ERROR_SUCCESS) {
+       return result;
+     }
+@@ -122,7 +153,12 @@ X_RESULT InputSystem::GetState(uint32_t user_index, uint32_t flags,
+   }
+ 
+   for (auto& driver : filtered_drivers) {
+-    X_RESULT result = driver->GetState(user_index, out_state);
++    uint32_t index = user_index;                        // HPEC : place du clavier
++    if (driver->GetInputType() != InputType::Keyboard &&
++        !HpecVersManette(user_index, &index)) {
++      continue;
++    }
++    X_RESULT result = driver->GetState(index, out_state);
+     if (result == X_ERROR_SUCCESS) {
+       UpdateUsedSlot(driver, user_index, true);
+       AdjustDeadzoneLevels(user_index, &out_state->gamepad);
+@@ -142,7 +178,12 @@ X_RESULT InputSystem::SetState(uint32_t user_index,
+   SCOPE_profile_cpu_f("hid");
+   X_INPUT_VIBRATION modified_vibration = ModifyVibrationLevel(vibration);
+   for (auto& driver : drivers_) {
+-    X_RESULT result = driver->SetState(user_index, &modified_vibration);
++    uint32_t index = user_index;                        // HPEC : place du clavier
++    if (driver->GetInputType() != InputType::Keyboard &&
++        !HpecVersManette(user_index, &index)) {
++      continue;
++    }
++    X_RESULT result = driver->SetState(index, &modified_vibration);
+     if (result == X_ERROR_SUCCESS) {
+       return result;
+     }
+@@ -159,7 +200,16 @@ X_RESULT InputSystem::GetKeystroke(uint32_t user_index, uint32_t flags,
+   bool any_connected = false;
+   for (auto& driver : filtered_drivers) {
+     // connected_slots
+-    X_RESULT result = driver->GetKeystroke(user_index, flags, out_keystroke);
++    const bool manette = driver->GetInputType() != InputType::Keyboard;
++    uint32_t index = user_index;                        // HPEC : place du clavier
++    if (manette && !HpecVersManette(user_index, &index)) {
++      continue;
++    }
++    X_RESULT result = driver->GetKeystroke(index, flags, out_keystroke);
++    if (result == X_ERROR_SUCCESS && manette) {
++      out_keystroke->user_index =
++          static_cast<uint8_t>(HpecVersJoueur(out_keystroke->user_index));
++    }
+     if (result == X_ERROR_INVALID_PARAMETER ||
+         result == X_ERROR_DEVICE_NOT_CONNECTED) {
+       continue;
+diff --git a/src/xenia/hid/keyboard/keyboard_input_driver.cc b/src/xenia/hid/keyboard/keyboard_input_driver.cc
+index 0277b0c..2d77e93 100644
+--- a/src/xenia/hid/keyboard/keyboard_input_driver.cc
++++ b/src/xenia/hid/keyboard/keyboard_input_driver.cc
+@@ -24,7 +24,9 @@
+ #include "keyboard_binding_table.inc"
+ #undef XE_HID_KEYBOARD_BINDING
+ 
+-DEFINE_int32(keyboard_mode, 0,
++// HPEC (2026-12-03) : clavier ACTIVÉ par défaut (HPEC). Le launcher passe de toute façon --keyboard_mode
++// (1 sans manette, 0 avec) et sa propre table de touches.
++DEFINE_int32(keyboard_mode, 1,
+              "Allows user do specify keyboard working mode. Possible values: 0 "
+              "- Disabled, 1 - Enabled, 2 - Passthrough. Passthrough requires "
+              "controller being connected!",
+diff --git a/src/xenia/kernel/kernel_state.cc b/src/xenia/kernel/kernel_state.cc
+index 5c190e4..fc34f4e 100644
+--- a/src/xenia/kernel/kernel_state.cc
++++ b/src/xenia/kernel/kernel_state.cc
+@@ -40,6 +40,19 @@ DEFINE_uint32(kernel_build_version, 1888, "Define current kernel version",
+ 
+ DECLARE_string(cl);
+ 
++// HPEC (2026-12-03) : options RÉTABLIES. Canary les a retirées (langue et pays vivent dans xconfig.settings, réglés
++// par l'interface) en laissant des DECLARE orphelins ; une option inconnue fait quitter Xenia sans un mot (le
++// launcher passait --user_language / --user_country → essai 28 arrêté net). Mêmes numéros qu'avant (XLanguage /
++// XOnlineCountry : 1 anglais, 3 allemand, 4 français, 5 espagnol, 6 italien, 9 portugais ; 34 France, 103 États-Unis…).
++// 0 = garder la configuration de la console émulée.
++DEFINE_int32(user_language, 0,
++             "Langue de la console émulée (XLanguage : 1 anglais, 4 français…) ; 0 = celle de xconfig.settings.",
++             "XConfig");
++DEFINE_int32(user_country, 0,
++             "Pays de la console émulée (XOnlineCountry : 34 France, 103 États-Unis…) ; 0 = celui de "
++             "xconfig.settings.",
++             "XConfig");
++
+ namespace xe {
+ namespace kernel {
+ 
+@@ -67,6 +80,17 @@ KernelState::KernelState(Emulator* emulator)
+   smc_ = std::make_unique<SystemManagementController>();
+   xconfig_ =
+       std::make_unique<XConfig>(emulator->storage_root() / "xconfig.settings");
++  // HPEC : langue et pays demandés en ligne de commande (stockés gros-boutiens, comme la console).
++  if (cvars::user_language > 0) {
++    const xe::be<uint32_t> langue = uint32_t(cvars::user_language);
++    xconfig_->WriteSetting(XCONFIG_USER_CATEGORY, XCONFIG_USER_LANGUAGE, &langue);
++    XELOGI("HPEC langue de la console : {}", cvars::user_language);
++  }
++  if (cvars::user_country > 0) {
++    const uint8_t pays = uint8_t(cvars::user_country);
++    xconfig_->WriteSetting(XCONFIG_USER_CATEGORY, XCONFIG_USER_COUNTRY, &pays);
++    XELOGI("HPEC pays de la console : {}", cvars::user_country);
++  }
+ 
+   InitializeKernelGuestGlobals();
+   kernel_version_ = KernelVersion(cvars::kernel_build_version);
+diff --git a/src/xenia/kernel/xam/xam_avatar.cc b/src/xenia/kernel/xam/xam_avatar.cc
+index 7e0b573..2172d7e 100644
+--- a/src/xenia/kernel/xam/xam_avatar.cc
++++ b/src/xenia/kernel/xam/xam_avatar.cc
+@@ -183,7 +183,12 @@ dword_result_t XamAvatarGetAssets_entry(
+     return X_ERROR_IO_PENDING;
+   }
+ 
+-  return X_STATUS_SUCCESS;
++  // HPEC (2026-12-02) : en appel synchrone, Xenia d'origine répondait « réussi » SANS rien écrire dans le tampon :
++  // le jeu prenait alors des restes de mémoire pour le squelette de l'avatar (Harry Potter pour Kinect plantait en
++  // 82A9D580, paramètre 3 / 0x110 / 820BE628 selon les lancements). Même réponse qu'en appel différé : l'échec,
++  // sous forme de HRESULT (négatif) : le jeu teste « < 0 » (enveloppe 82A89240) ; X_ERROR_FUNCTION_FAILED = 0x1F,
++  // positif, passait encore pour une réussite (essai 20). X_E_FAIL = l'erreur étendue du mode différé ci-dessus.
++  return X_E_FAIL;
+ }
+ DECLARE_XAM_EXPORT1(XamAvatarGetAssets, kAvatars, kStub);
+ 
+diff --git a/src/xenia/kernel/xam/xam_info.cc b/src/xenia/kernel/xam/xam_info.cc
+index 9b908fa..4eab386 100644
+--- a/src/xenia/kernel/xam/xam_info.cc
++++ b/src/xenia/kernel/xam/xam_info.cc
+@@ -581,8 +581,10 @@ dword_result_t XamAllocEx_entry(dword_t phys_flags, dword_t flags, dword_t size,
+     flags_remapped = 0xC000000 | phys_flags & 0xF0FFFFFF;
+   }
+ 
++  // HPEC : le 1er argument est maintenant le TYPE de partition (portage dcwestra c8fefa7fe) ; ces demandes sont
++  // faites pour le jeu → partition du jeu (1), pas les 32 Mo du système (2), que Xenia occupe déjà à moitié
+   uint32_t result = xboxkrnl::xeMmAllocatePhysicalMemoryEx(
+-      2, size, XamPhysicalProtTable[(flags_remapped >> 28) & 0b11], 0,
++      1, size, XamPhysicalProtTable[(flags_remapped >> 28) & 0b11], 0,
+       0xFFFFFFFF, 1 << ((flags_remapped >> 24) & 0xF));
+ 
+   if (result && (flags_remapped & 0x40000000) != 0) {
+diff --git a/src/xenia/kernel/xam/xam_nui.cc b/src/xenia/kernel/xam/xam_nui.cc
+index 33c8388..6a5fc1f 100644
+--- a/src/xenia/kernel/xam/xam_nui.cc
++++ b/src/xenia/kernel/xam/xam_nui.cc
+@@ -11,17 +11,21 @@
+ #include <cmath>
+ #include <cstdio>
+ #include <cstring>
++#include <functional>
+ #include <initializer_list>
+ #include <mutex>
+ 
+ #include "xenia/base/clock.h"
+ #include "xenia/base/filesystem.h"
+ #include "xenia/base/logging.h"
++#include "xenia/base/string_buffer.h"
++#include "xenia/cpu/ppc/ppc_opcode_info.h"
+ #include "xenia/emulator.h"
+ #include "xenia/kernel/kernel_flags.h"
+ #include "xenia/kernel/kernel_state.h"
+ #include "xenia/kernel/util/shim_utils.h"
+ #include "xenia/kernel/xam/xam_private.h"
++#include "xenia/kernel/xboxkrnl/nui_kinect.h"
+ #include "xenia/kernel/xthread.h"
+ #include "xenia/ui/imgui_dialog.h"
+ #include "xenia/ui/imgui_drawer.h"
+@@ -31,7 +35,9 @@
+ 
+ DECLARE_bool(nui_mic);
+ 
+-DEFINE_bool(nui_skeleton_log, true,
++// HPEC (2026-12-03) : éteint par défaut — diagnostic du fork qui écrit 84 nombres par squelette à CHAQUE image sur
++// le fil Kinect du jeu (allègement n° 7) ; à rallumer seulement pour étudier une pose refusée.
++DEFINE_bool(nui_skeleton_log, false,
+             "Write every skeleton the game tracks to xenia-skeleton.csv next "
+             "to xenia.log (joint positions in metres), to diagnose a pose or "
+             "gesture a game does not take. The previous run's file is kept as "
+@@ -455,6 +461,24 @@ int32_t tilt_angle_ = 0;
+ uint8_t tilt_floor_[16] = {};
+ }  // namespace
+ 
++// HPEC (2026-12-03) : vrai moteur. Si la Kinect 360 a son moteur (xenia_kinect.dll récent, WinUSB), l'angle
++// MESURÉ par le moteur remplace l'angle virtuel, et le drapeau « en mouvement » est le vrai. L'accéléromètre est
++// présenté dans la convention déjà validée par le fork (gravité sur y, inclinaison sur z) à partir de l'angle
++// mesuré ; les valeurs brutes des 3 axes sont écrites au journal (premiers appels) pour vérifier les axes.
++static bool RealTilt(double* degrees, bool* moving) {
++  int16_t brut[3] = {};
++  if (!xboxkrnl::KinectCamera::Get()->GetTilt(brut, degrees, moving)) {
++    return false;
++  }
++  static int traces = 0;
++  if (traces < 8) {
++    ++traces;
++    XELOGI("HPEC moteur réel : angle mesuré {:.1f}°, en mouvement {}, accéléromètre brut {} {} {}", *degrees,
++           *moving, brut[0], brut[1], brut[2]);
++  }
++  return true;
++}
++
+ static void FillTiltStatus(uint8_t* status, uint32_t size) {
+   if (size > 8) {
+     std::memset(status + 8, 0, std::min<uint32_t>(size, 0x50) - 8);
+@@ -462,7 +486,13 @@ static void FillTiltStatus(uint8_t* status, uint32_t size) {
+   if (size < 0x40) {
+     return;
+   }
+-  const double a = tilt_angle_ * 3.14159265358979323846 / 180.0;
++  double angle = tilt_angle_;
++  bool moving = false;
++  if (RealTilt(&angle, &moving)) {
++    // +0x2C bits 0-1 : moteur en mouvement
++    xe::store_and_swap<uint32_t>(status + 0x2C, moving ? 1u : 0u);
++  }
++  const double a = angle * 3.14159265358979323846 / 180.0;
+   // About 819 counts per g, like the Kinect 1 accelerometer.
+   xe::store_and_swap<int32_t>(status + 0x20, 0);
+   xe::store_and_swap<int32_t>(
+@@ -485,11 +515,15 @@ DECLARE_XAM_EXPORT1(XamNuiCameraTiltGetStatus, kNone, kImplemented);
+ dword_result_t XamNuiCameraElevationGetAngle_entry(lpdword_t angle,
+                                                    lpdword_t moving) {
+   // KA reads the angle as an int32 from the first pointer.
++  double reel = tilt_angle_;
++  bool bouge = false;
++  const bool moteur = RealTilt(&reel, &bouge);  // HPEC : vrai moteur si présent
+   if (angle) {
+-    *angle = static_cast<uint32_t>(tilt_angle_);
++    *angle = static_cast<uint32_t>(
++        moteur ? static_cast<int32_t>(std::lround(reel)) : tilt_angle_);
+   }
+   if (moving) {
+-    *moving = 0;
++    *moving = bouge ? 1 : 0;
+   }
+   return X_ERROR_SUCCESS;
+ }
+@@ -498,8 +532,11 @@ DECLARE_XAM_EXPORT1(XamNuiCameraElevationGetAngle, kNone, kImplemented);
+ dword_result_t XamNuiCameraElevationSetAngle_entry(int_t angle) {
+   // The Kinect 1 motor range; KA itself refuses anything past +-27.
+   tilt_angle_ = std::clamp<int32_t>(angle, -27, 27);
+-  XELOGI("XamNuiCameraElevationSetAngle({}) -> virtual motor at {}",
+-         static_cast<int32_t>(angle), tilt_angle_);
++  // HPEC : le vrai moteur bouge si la Kinect en a un ; sinon moteur virtuel comme avant.
++  const bool moteur = xboxkrnl::KinectCamera::Get()->SetTilt(tilt_angle_);
++  XELOGI("XamNuiCameraElevationSetAngle({}) -> {} at {}",
++         static_cast<int32_t>(angle), moteur ? "moteur réel" : "virtual motor",
++         tilt_angle_);
+   return X_ERROR_SUCCESS;
+ }
+ DECLARE_XAM_EXPORT1(XamNuiCameraElevationSetAngle, kNone, kImplemented);
+@@ -768,6 +805,40 @@ dword_result_t XamShowNuiGuideUI_entry(unknown_t unk1, unknown_t unk2) {
+ }
+ DECLARE_XAM_EXPORT1(XamShowNuiGuideUI, kNone, kStub);
+ 
++X_RESULT xeXamDispatchHeadless(std::function<X_RESULT()> run_callback,
++                               uint32_t overlapped);  // xam_ui.cc
++
++// HPEC (2026-12-03) : ABSENTE de Xenia (« undefined extern call »). Harry Potter pour Kinect l'appelle quand on
++// appuie sur Y (« Calibrage Kinect »), paramètres relevés (0, 7FFFFFFF, 1, 0) ; l'appel tombait dans le vide.
++// Sur console, cette interface demande de prendre une manette ; une manette (ou le clavier) est présente ici →
++// rien à afficher. Le jeu (8269C298) note « interface en cours » quand elle répond 0 et attend sa FERMETURE
++// (avis XN_SYS_UI) avant d'enchaîner (essai 31 : sans ces avis, il attendait indéfiniment) → même mécanisme que
++// les autres interfaces sans fenêtre de Xenia : avis d'ouverture, réussite, avis de fermeture différé.
++dword_result_t XamShowNuiControllerRequiredUI_entry(dword_t p1, dword_t p2,
++                                                    dword_t p3, dword_t p4,
++                                                    const ppc_context_t& context) {
++  static int traces = 0;
++  if (traces < 3) {
++    ++traces;
++    const uint32_t retour = static_cast<uint32_t>(context->lr);
++    XELOGI("HPEC XamShowNuiControllerRequiredUI({:08X}, {:08X}, {:08X}, {:08X}), retour {:08X}",
++           uint32_t(p1), uint32_t(p2), uint32_t(p3), uint32_t(p4), retour);
++    auto* memoire = kernel_state()->memory();
++    for (uint32_t a = retour - 0x100; a < retour + 0x60; a += 4) {
++      auto* tas = memoire->LookupHeap(a);
++      if (!tas || tas->QueryRangeAccess(a, a + 3) == xe::memory::PageAccess::kNoAccess) {
++        break;
++      }
++      const uint32_t mot = xe::load_and_swap<uint32_t>(memoire->TranslateVirtual(a));
++      StringBuffer sb;
++      cpu::ppc::DisasmPPC(a, mot, &sb);
++      XELOGI("HPEC   {}{:08X} {:08X} {}", a + 4 == retour ? ">" : " ", a, mot, sb.to_string_view());
++    }
++  }
++  return xeXamDispatchHeadless([]() -> X_RESULT { return X_ERROR_SUCCESS; }, 0);
++}
++DECLARE_XAM_EXPORT1(XamShowNuiControllerRequiredUI, kNone, kSketchy);
++
+ /* XamNuiIdentity Notes:
+    - most require message calls to xam in 0x0002Cxxx area
+ */
+diff --git a/src/xenia/kernel/xboxkrnl/nui_kinect.h b/src/xenia/kernel/xboxkrnl/nui_kinect.h
+index 7842030..fbaeb15 100644
+--- a/src/xenia/kernel/xboxkrnl/nui_kinect.h
++++ b/src/xenia/kernel/xboxkrnl/nui_kinect.h
+@@ -85,6 +85,12 @@ class KinectCamera {
+   // nui_kinect2_convert.h). Takes effect on the next frame.
+   void SetView(int pan, double zoom);
+ 
++  // HPEC (2026-12-03) : vrai moteur d'inclinaison d'une Kinect 360 (false = pas de moteur réel : Kinect 2,
++  // Kinect pour Windows, moteur hors WinUSB, runtime ancien → l'appelant garde le moteur virtuel).
++  bool SetTilt(int degrees);
++  // Dernier état lu : accéléromètre brut (~819 par g), angle mesuré (degrés, vers le haut positif), mouvement.
++  bool GetTilt(int16_t accel_xyz[3], double* degrees, bool* moving);
++
+   Status GetStatus();
+ 
+  private:
+@@ -145,6 +151,8 @@ inline bool KinectCamera::Restart(const std::string&) { return false; }
+ inline bool KinectCamera::Read(uint16_t*, uint8_t*, uint32_t*) { return false; }
+ inline void KinectCamera::Stop() {}
+ inline void KinectCamera::SetView(int, double) {}
++inline bool KinectCamera::SetTilt(int) { return false; }
++inline bool KinectCamera::GetTilt(int16_t*, double*, bool*) { return false; }
+ inline KinectCamera::Status KinectCamera::GetStatus() {
+   Status status;
+   status.message = "Kinect sensors are supported on Windows only.";
+diff --git a/src/xenia/kernel/xboxkrnl/nui_kinect_win.cc b/src/xenia/kernel/xboxkrnl/nui_kinect_win.cc
+index e94d901..5f65aec 100644
+--- a/src/xenia/kernel/xboxkrnl/nui_kinect_win.cc
++++ b/src/xenia/kernel/xboxkrnl/nui_kinect_win.cc
+@@ -71,6 +71,9 @@ using OpenFn = int (*)(int sensor);
+ using FrameSizeFn = int (*)(int* width, int* height);
+ using ReadFn = int (*)(uint8_t* rgb, uint16_t* depth, int timeout_ms);
+ using CloseFn = void (*)();
++// HPEC (2026-12-03) : vrai moteur d'inclinaison (exports facultatifs de xenia_kinect.dll).
++using SetTiltFn = int (*)(int degrees);
++using GetTiltFn = int (*)(int16_t* accel_xyz, double* degrees, int* moving);
+ 
+ void RuntimeLog(int level, const char* message) {
+   std::string text(message ? message : "");
+@@ -111,6 +114,8 @@ struct KinectCamera::Impl {
+   FrameSizeFn frame_size = nullptr;
+   ReadFn read = nullptr;
+   CloseFn close = nullptr;
++  SetTiltFn set_tilt = nullptr;  // HPEC : nullptr = runtime sans moteur réel
++  GetTiltFn get_tilt = nullptr;
+ 
+   std::mutex start_mutex;
+   bool started = false;
+@@ -170,6 +175,10 @@ struct KinectCamera::Impl {
+       return false;
+     }
+     set_log(RuntimeLog);
++    set_tilt = reinterpret_cast<SetTiltFn>(GetProcAddress(module, "xk_set_tilt"));
++    get_tilt = reinterpret_cast<GetTiltFn>(GetProcAddress(module, "xk_get_tilt"));
++    XELOGI("Kinect: moteur d'inclinaison réel {}",
++           set_tilt && get_tilt ? "pris en charge par le runtime" : "absent du runtime (moteur virtuel)");
+     return true;
+   }
+ 
+@@ -221,7 +230,10 @@ struct KinectCamera::Impl {
+     uint32_t minute_frames = 0;
+     auto minute_start = count_start;
+     while (!stop) {
+-      int result = read(rgb_in.data(), depth_in.data(), 250);
++      // HPEC (2026-12-03) : Kinect 360 (pas de conversion) → lire DIRECTEMENT dans les tampons de sortie, au lieu
++      // de lire puis recopier 1,2 Mo par image (allègement n° 6). Kinect One : tampons d'entrée, comme avant.
++      int result = convert ? read(rgb_in.data(), depth_in.data(), 250)
++                           : read(rgb_out.data(), depth_out.data(), 250);
+       auto now = std::chrono::steady_clock::now();
+       const double elapsed =
+           std::chrono::duration<double>(now - count_start).count();
+@@ -292,11 +304,8 @@ struct KinectCamera::Impl {
+         }
+         converter.ConvertDepth(depth_in.data(), depth_out.data());
+         converter.ConvertColor(rgb_in.data(), rgb_out.data());
+-      } else {
+-        std::memcpy(depth_out.data(), depth_in.data(),
+-                    depth_out.size() * sizeof(uint16_t));
+-        std::memcpy(rgb_out.data(), rgb_in.data(), rgb_out.size());
+       }
++      // HPEC : sans conversion, l'image est déjà dans depth_out / rgb_out (lue directement ci-dessus).
+       std::lock_guard<std::mutex> lock(frame_mutex);
+       depth.swap(depth_out);
+       rgb.swap(rgb_out);
+@@ -408,6 +417,27 @@ void KinectCamera::Stop() {
+   xe::FlushLog();
+ }
+ 
++bool KinectCamera::SetTilt(int degrees) {
++  if (!impl_ || !impl_->streaming || !impl_->set_tilt) {
++    return false;
++  }
++  return impl_->set_tilt(degrees) == kRuntimeOk;
++}
++
++bool KinectCamera::GetTilt(int16_t accel_xyz[3], double* degrees, bool* moving) {
++  if (!impl_ || !impl_->streaming || !impl_->get_tilt) {
++    return false;
++  }
++  int bouge = 0;
++  if (impl_->get_tilt(accel_xyz, degrees, &bouge) != kRuntimeOk) {
++    return false;
++  }
++  if (moving) {
++    *moving = bouge != 0;
++  }
++  return true;
++}
++
+ void KinectCamera::SetView(int pan, double zoom) {
+   if (!impl_) {
+     return;
+diff --git a/src/xenia/kernel/xboxkrnl/xboxkrnl_audio.cc b/src/xenia/kernel/xboxkrnl/xboxkrnl_audio.cc
+index 4b14c66..0bfcc6c 100644
+--- a/src/xenia/kernel/xboxkrnl/xboxkrnl_audio.cc
++++ b/src/xenia/kernel/xboxkrnl/xboxkrnl_audio.cc
+@@ -273,6 +273,9 @@ void MicArray::WorkerMain() {
+   using clock = std::chrono::steady_clock;
+   auto start = clock::now();
+   uint64_t frame = 0;
++  // HPEC (2026-12-03) : liste réutilisée d'un tour à l'autre (l'affectation garde sa capacité) au lieu d'une
++  // nouvelle réservation mémoire 187,5 fois par seconde (allègement n° 7).
++  std::vector<Mec> mec;
+   while (true) {
+     ++frame;
+     // 256 samples at 48 kHz per render driver frame.
+@@ -307,7 +310,6 @@ void MicArray::WorkerMain() {
+         }
+       }
+     }
+-    std::vector<Mec> mec;
+     {
+       std::lock_guard<std::mutex> lock(mutex_);
+       mec = mec_;
+diff --git a/src/xenia/kernel/xboxkrnl/xboxkrnl_io_info.cc b/src/xenia/kernel/xboxkrnl/xboxkrnl_io_info.cc
+index b10c312..2bec127 100644
+--- a/src/xenia/kernel/xboxkrnl/xboxkrnl_io_info.cc
++++ b/src/xenia/kernel/xboxkrnl/xboxkrnl_io_info.cc
+@@ -15,6 +15,8 @@
+ #include "xenia/kernel/xboxkrnl/xboxkrnl_private.h"
+ #include "xenia/kernel/xfile.h"
+ #include "xenia/vfs/device.h"
++#include "xenia/vfs/devices/disc_image_device.h"
++#include "xenia/vfs/devices/disc_image_entry.h"
+ #include "xenia/xbox.h"
+ 
+ namespace xe {
+@@ -95,10 +97,24 @@ dword_result_t NtQueryInformationFile_entry(
+       // SW that uses this seems to use the output as a way of uniquely
+       // identifying a file for sorting/lookup so we can just give it an
+       // arbitrary 4 byte integer most of the time
+-      XELOGW("Stub XFileSectorInformation!");
+       auto info = info_ptr.as<uint32_t*>();
+-      size_t fname_hash = xe::memory::hash_combine(82589933LL, file->path());
+-      *info = static_cast<uint32_t>(fname_hash ^ (fname_hash >> 32));
++      // HPEC (2026-12-02) : sur une image de disque, le VRAI secteur (2048 octets) où commence le fichier dans le
++      // volume du jeu — des moteurs de son (EuroSound, Harry Potter pour Kinect) lisent ensuite leurs flux
++      // directement sur la racine du disque à cette position. Ailleurs, l'identifiant d'origine de Xenia.
++      auto disque = dynamic_cast<vfs::DiscImageEntry*>(file->entry());
++      auto volume = disque ? dynamic_cast<vfs::DiscImageDevice*>(disque->device()) : nullptr;
++      if (disque && volume && !disque->parent()) {
++        // la racine = le volume lui-même : il commence au secteur 0 (le jeu y ajoute les positions de FILELIST.BIN)
++        *info = 0;
++        XELOGI("HPEC XFileSectorInformation (racine du volume) : secteur 0");
++      } else if (disque && volume && disque->data_offset() >= volume->game_offset()) {
++        *info = static_cast<uint32_t>((disque->data_offset() - volume->game_offset()) / 0x800);
++        XELOGI("HPEC XFileSectorInformation {} : secteur {:X}", file->path(), uint32_t(*info));
++      } else {
++        XELOGW("Stub XFileSectorInformation!");
++        size_t fname_hash = xe::memory::hash_combine(82589933LL, file->path());
++        *info = static_cast<uint32_t>(fname_hash ^ (fname_hash >> 32));
++      }
+       out_length = sizeof(uint32_t);
+       break;
+     }
+diff --git a/src/xenia/kernel/xboxkrnl/xboxkrnl_memory.cc b/src/xenia/kernel/xboxkrnl/xboxkrnl_memory.cc
+index f5e60d3..db5694c 100644
+--- a/src/xenia/kernel/xboxkrnl/xboxkrnl_memory.cc
++++ b/src/xenia/kernel/xboxkrnl/xboxkrnl_memory.cc
+@@ -12,14 +12,42 @@
+ #include "xenia/kernel/kernel_state.h"
+ #include "xenia/kernel/util/shim_utils.h"
+ #include "xenia/kernel/xboxkrnl/xboxkrnl_private.h"
++#include "xenia/kernel/xboxkrnl/xboxkrnl_threading.h"
+ #include "xenia/xbox.h"
+ 
++#include <algorithm>
++
+ DEFINE_bool(
+     ignore_offset_for_ranged_allocations, false,
+     "Allows to ignore 4k offset for physical allocations with provided range. "
+     "Certain titles check if result matches provided lower range.",
+     "Memory");
+ 
++// HPEC (2026-12-02) : Harry Potter pour Kinect (57520826) réserve d'abord 289,5 Mo SANS zone imposée ; placés en
++// partant du haut, ils occupent presque toute la moitié haute de la mémoire physique, et le runtime NUI du jeu, qui
++// exige ensuite la plage physique 10000000-1FFFFFFF, se voit refuser 160 Ko et 16 Ko → pointeur vide → « Guest crash »
++// (MESURÉ par la trace HPEC). Tout ranger par le bas (essai 11) a fait refuser une AUTRE demande du runtime NUI :
++// 24,7 Mo exigés dans 00000000-0FFFFFFF. Il faut donc garder le gros bloc par le haut (le bas reste libre) et ne
++// ranger par le bas que les PETITES réservations sans zone imposée, qui sinon grignotent les 3,4 Mo restés libres
++// en haut. Option : taille maximale (octets) d'une réservation sans zone rangée par le bas ; 0 = comportement de Xenia.
++DEFINE_uint32(
++    physical_unranged_bottom_up_max_size, 0,
++    "Physical allocations with no address range (0 to 0xFFFFFFFF) of at most "
++    "this many bytes are placed from the bottom of memory instead of the top, "
++    "keeping the top free for allocations that require it (Kinect NUI "
++    "runtime). 0 = always from the top.",
++    "Memory");
++
++// HPEC (2026-12-02) : MmQueryStatistics annonce une réserve système de 0x100 pages (1 Mo, « surtout deviné » selon
++// Xenia) ; une vraie Xbox 360 garde bien davantage pour le système. Un jeu qui dimensionne sa mémoire d'après la
++// place annoncée en prend alors trop. 0 = valeur de Xenia.
++DEFINE_uint32(
++    mm_reserved_system_pages, 0,
++    "Kernel/system pages (4 KB) reported by MmQueryStatistics. 0 = Xenia's "
++    "default (0x100). Titles that size their memory from the available page "
++    "count take less with a realistic value.",
++    "Memory");
++
+ namespace xe {
+ namespace kernel {
+ namespace xboxkrnl {
+@@ -444,33 +472,49 @@ uint32_t xeMmAllocatePhysicalMemoryEx(uint32_t flags, uint32_t region_size,
+     page_size = 16 * 1024 * 1024;
+   }
+ 
+-  // Round up the region size and alignment to the next page.
++  // HPEC, porté de dcwestra/xenia-edge 6bc24a24a + c8fefa7fe (BSD-3, mesuré sur console, noyau 17559) :
++  //  - le premier argument est le TYPE de partition : 1 = jeu (à partir de 32 Mo), 2 = système (32 premiers Mo),
++  //    tout autre type → 0 (le type 0, « celui de l'appelant », est résolu dans les points d'entrée) ;
++  //  - taille arrondie à la page ; alignement arrondi en DESSOUS aux pages de 4 Ko, puis au-dessus à la page ;
++  //  - bornes PHYSIQUES : les pages de 4 Ko qui les contiennent (la page qui contient la borne haute est
++  //    utilisable), ramenées dans la partition et dans ce que le tas couvre ; recherche par le haut.
++  const uint32_t type = flags;
++  if (type != 1 && type != 2) {
++    XELOGW("HPEC MmAllocatePhysicalMemoryEx : type de partition {} refusé", type);
++    return 0;
++  }
+   uint32_t adjusted_size = xe::round_up(region_size, page_size);
+-  uint32_t adjusted_alignment = xe::round_up(alignment, page_size);
++  uint32_t adjusted_alignment = xe::round_up(alignment & ~0xFFFu, page_size);
+ 
+   uint32_t allocation_type = kMemoryAllocationReserve | kMemoryAllocationCommit;
+   uint32_t protect = FromXdkProtectFlags(protect_bits);
+   bool top_down = true;
++  if (cvars::physical_unranged_bottom_up_max_size && min_addr_range == 0 &&
++      max_addr_range == 0xFFFFFFFFu &&
++      adjusted_size <= cvars::physical_unranged_bottom_up_max_size) {
++    top_down = false;  // HPEC : voir physical_unranged_bottom_up_max_size
++  }
+   auto heap = static_cast<PhysicalHeap*>(
+       kernel_memory()->LookupHeapByType(true, page_size));
+-  // min_addr_range/max_addr_range are bounds in physical memory, not virtual.
+-  uint32_t heap_base = heap->heap_base();
+-  uint32_t heap_physical_address_offset = heap->GetPhysicalAddress(heap_base);
+-  // TODO(Gliniak): Games like 545108B4 compares min_addr_range with value
+-  // returned. 0x1000 offset causes it to go below that minimal range and goes
+-  // haywire
+-  if (min_addr_range && max_addr_range &&
+-      cvars::ignore_offset_for_ranged_allocations) {
+-    heap_physical_address_offset = 0;
+-  }
+-
+-  uint32_t heap_min_addr =
+-      xe::sat_sub(min_addr_range, heap_physical_address_offset);
+-  uint32_t heap_max_addr =
+-      xe::sat_sub(max_addr_range, heap_physical_address_offset);
+-  uint32_t heap_size = heap->heap_size();
+-  heap_min_addr = heap_base + std::min(heap_min_addr, heap_size - 1);
+-  heap_max_addr = heap_base + std::min(heap_max_addr, heap_size - 1);
++  const uint32_t partition_low = type == 1 ? kSystemPhysicalMemoryEnd : 0;
++  const uint32_t partition_high =
++      type == 1 ? 0x1FFFFFFFu : kSystemPhysicalMemoryEnd - 1;
++  const uint32_t heap_base = heap->heap_base();
++  const uint32_t heap_size = heap->heap_size();
++  const uint32_t heap_physical_low = heap->GetPhysicalAddress(heap_base);
++  const uint32_t heap_physical_high =
++      heap->GetPhysicalAddress(heap_base + (heap_size - 1));
++  const uint32_t low =
++      std::max({uint32_t(min_addr_range) & ~0xFFFu, partition_low, heap_physical_low});
++  const uint32_t high =
++      std::min({uint32_t(max_addr_range) | 0xFFFu, partition_high, heap_physical_high});
++  if (low > high) {
++    XELOGW("HPEC MmAllocatePhysicalMemoryEx : plage {:08X}-{:08X} hors de la partition {}",
++           uint32_t(min_addr_range), uint32_t(max_addr_range), type);
++    return 0;
++  }
++  const uint32_t heap_min_addr = heap_base + (low - heap_physical_low);
++  const uint32_t heap_max_addr = heap_base + (high - heap_physical_low);
+   uint32_t base_address;
+   if (!heap->AllocRange(heap_min_addr, heap_max_addr, adjusted_size,
+                         adjusted_alignment, allocation_type, protect, top_down,
+@@ -478,18 +522,69 @@ uint32_t xeMmAllocatePhysicalMemoryEx(uint32_t flags, uint32_t region_size,
+     // Failed - assume no memory available.
+     XELOGW("MmAllocatePhysicalMemoryEx: Allocation failed: {:08X} Size: {:08X}",
+            base_address, adjusted_size);
++    // HPEC (2026-12-02) : trace des demandes refusées (Harry Potter pour Kinect : « Guest crash » juste après)
++    XELOGW(
++        "HPEC MmAllocatePhysicalMemoryEx REFUSÉ : flags {:X} taille {:08X} (arrondie {:08X}) protect {:08X} "
++        "page {:X} plage physique {:08X}-{:08X} alignement {:X} (arrondi {:X}) -> tas {:08X}-{:08X} "
++        "(base {:08X}, taille {:08X})",
++        uint32_t(flags), uint32_t(region_size), adjusted_size,
++        uint32_t(protect_bits), page_size, uint32_t(min_addr_range),
++        uint32_t(max_addr_range), uint32_t(alignment), adjusted_alignment,
++        heap_min_addr, heap_max_addr, heap_base, heap_size);
++    {  // HPEC : au premier refus, ce qui occupe le dernier 16 Mo de la mémoire physique (1F000000-1FFFFFFF), vu
++       // par chacun des trois tas physiques (4 Ko : E0000000 + 0x1000 ; 64 Ko : A0000000 ; 16 Mo : C0000000)
++      static bool vu_hpec = false;
++      if (!vu_hpec) {
++        vu_hpec = true;
++        const uint32_t vues[3][3] = {{0xBF000000u, 0xC0000000u, 0x10000u},
++                                     {0xFEFFF000u, 0xFFD00000u, 0x1000u},
++                                     {0xDF000000u, 0xE0000000u, 0x1000000u}};
++        for (auto& v : vues) {
++          uint32_t a = v[0];
++          while (a < v[1]) {
++            auto h = kernel_memory()->LookupHeap(a);
++            HeapAllocationInfo info = {};
++            if (!h || !h->QueryRegionInfo(a, &info) || !info.region_size) break;
++            if (info.state) {
++              XELOGW("HPEC  occupé : {:08X} (physique {:08X}) +{:08X} | allocation {:08X} taille {:08X} état {:X}",
++                     info.base_address, kernel_memory()->GetPhysicalAddress(info.base_address), info.region_size,
++                     info.allocation_base, info.allocation_size, info.state);
++            }
++            a = info.base_address + info.region_size;
++          }
++        }
++      }
++    }
+     return 0;
+   }
+   XELOGD("MmAllocatePhysicalMemoryEx = {:08X} Size: {:08X}", base_address,
+          adjusted_size);
++  {  // HPEC : chaque réservation physique réussie — niveau débogage depuis le 2026-12-03 (allègement n° 7)
++    static uint64_t total_hpec = 0;
++    total_hpec += adjusted_size;
++    XELOGD("HPEC MmAllocatePhysicalMemoryEx OK {:08X} taille {:08X} page {:X} plage {:08X}-{:08X} "
++           "alignement {:X} (cumul {} Ko)",
++           base_address, adjusted_size, page_size, uint32_t(min_addr_range),
++           uint32_t(max_addr_range), uint32_t(alignment), total_hpec / 1024);
++  }
+ 
+   return base_address;
+ }
+ 
++// HPEC, porté de dcwestra/xenia-edge c8fefa7fe : le type 0 est celui du processus appelant (jeu → 1, système → 2).
++static uint32_t PartitionType(uint32_t type, const ppc_context_t& context) {
++  if (type) {
++    return type;
++  }
++  return xeKeGetCurrentProcessType(context) == X_PROCTYPE_TITLE ? 1 : 2;
++}
++
+ dword_result_t MmAllocatePhysicalMemoryEx_entry(
+     dword_t flags, dword_t region_size, dword_t protect_bits,
+-    dword_t min_addr_range, dword_t max_addr_range, dword_t alignment) {
+-  return xeMmAllocatePhysicalMemoryEx(flags, region_size, protect_bits,
++    dword_t min_addr_range, dword_t max_addr_range, dword_t alignment,
++    const ppc_context_t& context) {
++  return xeMmAllocatePhysicalMemoryEx(PartitionType(flags, context),
++                                      region_size, protect_bits,
+                                       min_addr_range, max_addr_range,
+                                       alignment);
+ }
+@@ -497,8 +592,10 @@ DECLARE_XBOXKRNL_EXPORT1(MmAllocatePhysicalMemoryEx, kMemory, kImplemented);
+ 
+ dword_result_t MmAllocatePhysicalMemory_entry(dword_t flags,
+                                               dword_t region_size,
+-                                              dword_t protect_bits) {
+-  return xeMmAllocatePhysicalMemoryEx(flags, region_size, protect_bits, 0,
++                                              dword_t protect_bits,
++                                              const ppc_context_t& context) {
++  return xeMmAllocatePhysicalMemoryEx(PartitionType(flags, context),
++                                      region_size, protect_bits, 0,
+                                       0xFFFFFFFFu, 0);
+ }
+ DECLARE_XBOXKRNL_EXPORT1(MmAllocatePhysicalMemory, kMemory, kImplemented);
+@@ -509,7 +606,9 @@ void MmFreePhysicalMemory_entry(dword_t type, dword_t base_address) {
+   assert_true((base_address & 0x1F) == 0);
+ 
+   auto heap = kernel_state()->memory()->LookupHeap(base_address);
+-  heap->Release(base_address);
++  uint32_t taille_hpec = 0;
++  heap->Release(base_address, &taille_hpec);
++  XELOGD("HPEC MmFreePhysicalMemory {:08X} taille {:08X}", uint32_t(base_address), taille_hpec);  // HPEC : trace (débogage)
+ }
+ DECLARE_XBOXKRNL_EXPORT1(MmFreePhysicalMemory, kMemory, kImplemented);
+ 
+@@ -587,6 +686,10 @@ dword_result_t xeMmQueryStatistics(
+ 
+   stats_ptr->total_physical_pages = 0x00020000;  // 512mb / 4kb pages
+   stats_ptr->kernel_pages = 0x00000100;          // Previous value 0x300
++  // HPEC : réserve système annoncée au jeu (voir mm_reserved_system_pages)
++  if (cvars::mm_reserved_system_pages) {
++    stats_ptr->kernel_pages = cvars::mm_reserved_system_pages;
++  }
+ 
+   uint32_t reserved_pages = 0;
+   uint32_t unreserved_pages = 0;
+@@ -604,8 +707,30 @@ dword_result_t xeMmQueryStatistics(
+   assert_true(used_pages < stats_ptr->total_physical_pages);
+   stats_ptr->title.available_pages =
+       stats_ptr->total_physical_pages - stats_ptr->kernel_pages - used_pages;
++  // HPEC (2026-12-03) : depuis le portage des partitions (xenia-edge, 2026-12-02), les réservations d'un jeu
++  // (type 1) ne peuvent plus aller dans les 32 premiers Mo, gardés au système — comme sur la console. Mais la place
++  // annoncée les comptait encore : LEGO Harry Potter 5-7 (57520812) prend « tout ce qui reste moins une marge »
++  // (0DBB0000 octets), puis ses 8 Mo suivants ne trouvent plus de place → pointeur vide → plantage (MESURÉ,
++  // xenia_lego57_a.log). On annonce donc au jeu ce qui est réellement libre DANS SA PARTITION, comme le noyau.
++  {
++    const uint32_t libres_partition_jeu =
++        kernel_memory()->GetPhysicalHeap()->CountUnreservedPages(
++            kSystemPhysicalMemoryEnd, 0x1FFFFFFFu);
++    if (libres_partition_jeu < uint32_t(stats_ptr->title.available_pages)) {
++      stats_ptr->title.available_pages = libres_partition_jeu;
++    }
++  }
+   stats_ptr->title.total_virtual_memory_bytes = 0x2FFE0000;
+   stats_ptr->title.reserved_virtual_memory_bytes = reserved_pages_bytes;
++  {  // HPEC : trace de chaque question « combien me reste-t-il ? » (les 40 premières)
++    static uint32_t appels_hpec = 0;
++    if (appels_hpec++ < 40) {
++      XELOGI("HPEC MmQueryStatistics : disponible {} pages ({} Ko), utilisées {} pages, réserve système {} pages",
++             uint32_t(stats_ptr->title.available_pages),
++             uint32_t(stats_ptr->title.available_pages) * 4, used_pages,
++             uint32_t(stats_ptr->kernel_pages));
++    }
++  }
+   stats_ptr->title.physical_pages = 0x00001000;  // TODO(gibbed): FIXME
+   stats_ptr->title.pool_pages = 0x00000010;
+   stats_ptr->title.stack_pages = 0x00000100;
+diff --git a/src/xenia/kernel/xboxkrnl/xboxkrnl_nui_camera.cc b/src/xenia/kernel/xboxkrnl/xboxkrnl_nui_camera.cc
+index 542b2c6..cb9c8ce 100644
+--- a/src/xenia/kernel/xboxkrnl/xboxkrnl_nui_camera.cc
++++ b/src/xenia/kernel/xboxkrnl/xboxkrnl_nui_camera.cc
+@@ -347,6 +347,20 @@ void NuiCamera::DeliverPending(uint32_t stream,
+   uint32_t size = xe::load_and_swap<uint32_t>(req + 0x20);
+   uint32_t info = xe::load_and_swap<uint32_t>(req + 0x28);
+   auto out = memory()->TranslateVirtual<uint8_t*>(buffer);
++  // HPEC (2026-12-03) : allègement n° 2. Si le tampon du jeu est dans un tas PHYSIQUE (pages surveillées par le
++  // cache de textures), écrire par l'adresse physique, sans déclencher une exception par page surveillée, puis
++  // prévenir le cache UNE fois — exactement comme la lecture de fichiers (XFile::Read, xfile.cc). Sinon : comme avant.
++  xe::PhysicalHeap* tas_physique = nullptr;
++  if (size) {
++    xe::BaseHeap* tas_debut = memory()->LookupHeap(buffer);
++    if (tas_debut && tas_debut == memory()->LookupHeap(buffer + size - 1) &&
++        tas_debut->heap_type() == HeapType::kGuestPhysical &&
++        tas_debut->QueryRangeAccess(buffer, buffer + size - 1) ==
++            xe::memory::PageAccess::kReadWrite) {
++      tas_physique = static_cast<xe::PhysicalHeap*>(tas_debut);
++      out = memory()->TranslatePhysical(tas_physique->GetPhysicalAddress(buffer));
++    }
++  }
+   const bool mirror = cvars::nui_camera_mirror;
+   uint32_t bytes = 0;
+   uint32_t frame = 0;
+@@ -365,19 +379,37 @@ void NuiCamera::DeliverPending(uint32_t stream,
+     frame = depth_frame_;
+   } else if (stream == kStreamColor && size >= kPixels * 2) {
+     // YUV 4:2:2, UYVY byte order.
++    // HPEC (2026-12-03) : allègement n° 6. Les 9 produits par point sont lus dans des tables calculées une fois
++    // (mêmes produits flottants : MSVC /fp:precise, /arch:AVX sans FMA → aucune fusion) et additionnés dans le
++    // MÊME ordre que l'expression d'origine → octets identiques. Origine : 0.257f * r + 0.504f * g + 0.098f * b + 16 ;
++    // -0.148f * r - 0.291f * g + 0.439f * b + 128 ; 0.439f * r - 0.368f * g - 0.071f * b + 128.
++    struct TablesYuv {
++      float y_r[256], y_g[256], y_b[256];
++      float u_r[256], u_g[256], u_b[256];
++      float v_r[256], v_g[256], v_b[256];
++      TablesYuv() {
++        for (int i = 0; i < 256; ++i) {
++          const float c = float(i);
++          y_r[i] = 0.257f * c;  y_g[i] = 0.504f * c;  y_b[i] = 0.098f * c;
++          u_r[i] = -0.148f * c; u_g[i] = 0.291f * c;  u_b[i] = 0.439f * c;
++          v_r[i] = 0.439f * c;  v_g[i] = 0.368f * c;  v_b[i] = 0.071f * c;
++        }
++      }
++    };
++    static const TablesYuv t;
+     for (uint32_t y = 0; y < kHeight; ++y) {
+       for (uint32_t x = 0; x < kWidth; x += 2) {
+         uint8_t yuv[2][3];
+         for (int k = 0; k < 2; ++k) {
+           uint32_t sx = mirror ? kWidth - 1 - (x + k) : x + k;
+           const uint8_t* p = &rgb_[(y * kWidth + sx) * 3];
+-          float r = p[0], g = p[1], b = p[2];
++          const uint8_t r = p[0], g = p[1], b = p[2];
+           yuv[k][0] = static_cast<uint8_t>(std::clamp(
+-              0.257f * r + 0.504f * g + 0.098f * b + 16, 0.f, 255.f));
++              t.y_r[r] + t.y_g[g] + t.y_b[b] + 16, 0.f, 255.f));
+           yuv[k][1] = static_cast<uint8_t>(std::clamp(
+-              -0.148f * r - 0.291f * g + 0.439f * b + 128, 0.f, 255.f));
++              t.u_r[r] - t.u_g[g] + t.u_b[b] + 128, 0.f, 255.f));
+           yuv[k][2] = static_cast<uint8_t>(std::clamp(
+-              0.439f * r - 0.368f * g - 0.071f * b + 128, 0.f, 255.f));
++              t.v_r[r] - t.v_g[g] - t.v_b[b] + 128, 0.f, 255.f));
+         }
+         uint8_t* o = out + (y * kWidth + x) * 2;
+         o[0] = static_cast<uint8_t>((yuv[0][1] + yuv[1][1]) / 2);
+@@ -405,6 +437,11 @@ void NuiCamera::DeliverPending(uint32_t stream,
+     XELOGW("PsCam: stream {} read of {:X} bytes is not a format we make",
+            stream, size);
+   }
++  // HPEC : écriture par l'adresse physique → prévenir une seule fois le cache (textures, mémoire surveillée).
++  if (tas_physique && bytes) {
++    tas_physique->TriggerCallbacks(xe::global_critical_region::AcquireDirect(),
++                                   buffer, bytes, true, true);
++  }
+   if (stream == kStreamColor) {
+     req[0x2C] = static_cast<uint8_t>(settings_id_);
+   }
+diff --git a/src/xenia/kernel/xobject.cc b/src/xenia/kernel/xobject.cc
+index 8084fa9..8fa81c7 100644
+--- a/src/xenia/kernel/xobject.cc
++++ b/src/xenia/kernel/xobject.cc
+@@ -9,6 +9,14 @@
+ 
+ #include "xenia/kernel/xobject.h"
+ 
++#include <atomic>
++#include <chrono>
++#include <string>
++
++#include "third_party/fmt/include/fmt/format.h"
++#include "xenia/base/cvar.h"
++#include "xenia/base/logging.h"
++
+ #include "xenia/base/byte_stream.h"
+ #include "xenia/kernel/kernel_state.h"
+ #include "xenia/kernel/util/shim_utils.h"
+@@ -25,7 +33,16 @@
+ #include "xenia/kernel/xtimer.h"
+ #include "xenia/xbox.h"
+ 
++// HPEC (2026-12-03) : voir XObject::Wait. Par défaut NON (mesure d'abord) — réglage à décider après essais.
++DEFINE_bool(hpec_apc_hote_relance, false,
++            "Resume an alertable wait woken by a host-only APC (no guest user APC pending) instead of returning "
++            "STATUS_USER_APC to the guest.",
++            "Kernel");
++
+ namespace xe {
++namespace cpu {
++void HpecAnneauNoter(uint32_t code, uint32_t fil, uint32_t a, uint32_t b);  // HPEC
++}  // namespace cpu
+ namespace kernel {
+ 
+ XObject::XObject(Type type)
+@@ -202,8 +219,40 @@ X_STATUS XObject::Wait(uint32_t wait_reason, uint32_t processor_mode,
+                         TimeoutTicksToMs(*opt_timeout)))
+                   : std::chrono::milliseconds::max();
+ 
+-  auto result =
+-      xe::threading::Wait(wait_handle, alertable ? true : false, timeout_ms);
++  // HPEC (2026-12-03) : un réveil de l'attente par un APC de WINDOWS (WAIT_IO_COMPLETION) n'est un « STATUS_USER_APC »
++  // pour le jeu que si un APC DU JEU attend vraiment dans sa file ; sinon (APC propre à l'hôte), la console aurait
++  // continué d'attendre → on reprend l'attente pour le temps restant (hpec_apc_hote_relance). Relevé au journal.
++  if (type() == Type::Semaphore) {
++    cpu::HpecAnneauNoter(0xF0000003, XThread::GetCurrentThreadId(), handle(), 0);  // HPEC : entrée dans l'attente
++  }
++  const auto debut_attente = std::chrono::steady_clock::now();
++  xe::threading::WaitResult result;
++  for (;;) {
++    auto restant = timeout_ms;
++    if (timeout_ms != std::chrono::milliseconds::max()) {
++      const auto ecoule = std::chrono::duration_cast<std::chrono::milliseconds>(
++          std::chrono::steady_clock::now() - debut_attente);
++      restant = ecoule >= timeout_ms ? std::chrono::milliseconds(0) : timeout_ms - ecoule;
++    }
++    result = xe::threading::Wait(wait_handle, alertable ? true : false, restant);
++    if (result != xe::threading::WaitResult::kUserCallback) break;
++    auto* fil = XThread::GetCurrentThread();
++    const bool apc_du_jeu =
++        fil && !fil->guest_object<X_KTHREAD>()->apc_lists[1].empty(memory());
++    static std::atomic<uint32_t> releves{0};
++    if (releves.fetch_add(1) < 300) {
++      XELOGW("HPEC attente interrompue par un APC de l'hôte : objet {:08X} (type {}), délai {}, APC du jeu en "
++             "attente : {}{}",
++             handle(), uint32_t(type()),
++             timeout_ms == std::chrono::milliseconds::max() ? std::string("infini")
++                                                             : fmt::format("{} ms", timeout_ms.count()),
++             apc_du_jeu ? "oui" : "non", (!apc_du_jeu && cvars::hpec_apc_hote_relance) ? " → attente reprise" : "");
++    }
++    if (apc_du_jeu || !cvars::hpec_apc_hote_relance) break;
++  }
++  if (type() == Type::Semaphore) {
++    cpu::HpecAnneauNoter(0xF0000004, XThread::GetCurrentThreadId(), handle(), uint32_t(result));  // HPEC : sortie
++  }
+ 
+   switch (result) {
+     case xe::threading::WaitResult::kSuccess:
+@@ -218,12 +267,19 @@ X_STATUS XObject::Wait(uint32_t wait_reason, uint32_t processor_mode,
+       }
+       return X_STATUS_USER_APC;
+     }
+-    case xe::threading::WaitResult::kTimeout:
++    case xe::threading::WaitResult::kTimeout: {
++      // HPEC : relevé des délais écoulés sur les SÉMAPHORES (les 300 premiers), pour suivre les relais entre fils
++      static std::atomic<uint32_t> releves_delai{0};
++      if (type() == Type::Semaphore && releves_delai.fetch_add(1) < 300) {
++        XELOGW("HPEC attente de sémaphore {:08X} : délai écoulé ({} ms)", handle(), timeout_ms.count());
++      }
+       xe::threading::MaybeYield();
+       return X_STATUS_TIMEOUT;
++    }
+     default:
+     case xe::threading::WaitResult::kAbandoned:
+     case xe::threading::WaitResult::kFailed:
++      XELOGW("HPEC attente {:08X} : échec ou abandon", handle());
+       return X_STATUS_ABANDONED_WAIT_0;
+   }
+ }
+diff --git a/src/xenia/kernel/xsemaphore.cc b/src/xenia/kernel/xsemaphore.cc
+index 4e0812b..4a6f19b 100644
+--- a/src/xenia/kernel/xsemaphore.cc
++++ b/src/xenia/kernel/xsemaphore.cc
+@@ -11,6 +11,37 @@
+ 
+ #include "xenia/base/byte_stream.h"
+ #include "xenia/base/logging.h"
++#include "xenia/kernel/xthread.h"
++
++#include <chrono>
++
++#include "xenia/base/cvar.h"
++#include "xenia/base/platform.h"
++#include "xenia/base/threading.h"
++#if XE_PLATFORM_WIN32
++#include "xenia/base/platform_win.h"
++#endif
++
++// HPEC (2026-12-03) : sur la Xbox 360, un fil réveillé par la libération d'un sémaphore démarre sur SON cœur ; celui
++// qui libère termine son appel et continue sans être retardé. Sous Windows, le fil réveillé (coup de pouce de
++// priorité au réveil, priorités du jeu, peu de cœurs) peut passer DEVANT celui qui libère, au milieu même de la
++// libération. HP6 (454107FA) en meurt : son fil de rendu se passe le relais avec le fil principal par UN seul
++// sémaphore ; réveillé, il dessine une image vide (0,8 ms), rend le jeton… et le reprend lui-même avant que le fil
++// principal, encore coincé dans sa libération, ne soit revenu attendre → image sans scène → plantage (MESURÉ à la
++// microseconde, anneau des sondes, xenia_hp6_bb1.log). Règle rétablie : le fil réveillé cède le processeur tant
++// que la libération qui l'a réveillé n'est pas terminée (au plus hpec_reveil_apres_liberation_max_ms).
++DEFINE_bool(hpec_reveil_apres_liberation, true,
++            "A thread woken by a semaphore release yields until that release call has returned (as on the console, "
++            "the releasing thread is never delayed by the thread it wakes).",
++            "Kernel");
++DEFINE_int32(hpec_reveil_apres_liberation_max_ms, 20,
++             "Maximum time (ms) a woken thread yields waiting for the release call to return.", "Kernel");
++
++namespace xe {
++namespace cpu {
++void HpecAnneauNoter(uint32_t code, uint32_t fil, uint32_t a, uint32_t b);  // HPEC
++}  // namespace cpu
++}  // namespace xe
+ 
+ namespace xe {
+ namespace kernel {
+@@ -50,6 +81,8 @@ bool XSemaphore::InitializeNative(void* native_ptr,
+ bool XSemaphore::ReleaseSemaphore(int32_t release_count,
+                                   int32_t* out_previous_count) {
+   int32_t previous_count = 0;
++  liberations_en_cours_.fetch_add(1);  // HPEC : voir hpec_reveil_apres_liberation
++  cpu::HpecAnneauNoter(0xF0000001, XThread::GetCurrentThreadId(), handle(), uint32_t(release_count));  // HPEC
+ 
+   bool success = false;
+   {
+@@ -63,6 +96,8 @@ bool XSemaphore::ReleaseSemaphore(int32_t release_count,
+     }
+   }
+ 
++  cpu::HpecAnneauNoter(0xF0000002, XThread::GetCurrentThreadId(), handle(), uint32_t(previous_count));  // HPEC
++  liberations_en_cours_.fetch_sub(1);  // HPEC
+   if (out_previous_count) {
+     *out_previous_count = previous_count;
+   }
+@@ -95,6 +130,30 @@ bool XSemaphore::Save(ByteStream* stream) {
+ }
+ 
+ void XSemaphore::WaitCallback() {
++  // HPEC : voir hpec_reveil_apres_liberation. SwitchToThread cède le cœur à N'IMPORTE quel fil prêt (même de
++  // priorité inférieure, comme le fil principal de HP6) ; s'il n'y en a aucun ici, Sleep(0) laisse passer ailleurs.
++  // Puis le fil réveillé cède UNE fois son tour : si celui qui l'a réveillé attend le même cœur, il va jusqu'à son
++  // attente suivante (quelques instructions sur la console) avant que le fil réveillé ne reprenne le code du jeu.
++  if (cvars::hpec_reveil_apres_liberation) {
++    if (liberations_en_cours_.load() > 0) {
++      const auto limite = std::chrono::steady_clock::now() +
++                          std::chrono::milliseconds(cvars::hpec_reveil_apres_liberation_max_ms);
++      while (liberations_en_cours_.load() > 0 && std::chrono::steady_clock::now() < limite) {
++#if XE_PLATFORM_WIN32
++        if (!SwitchToThread()) {
++          Sleep(0);
++        }
++#else
++        xe::threading::MaybeYield();
++#endif
++      }
++    }
++#if XE_PLATFORM_WIN32
++    SwitchToThread();
++#else
++    xe::threading::MaybeYield();
++#endif
++  }
+   std::lock_guard<std::mutex> lock(count_lock_);
+   host_count_ -= 1;
+   memory()
+diff --git a/src/xenia/kernel/xsemaphore.h b/src/xenia/kernel/xsemaphore.h
+index a8300f4..02f8ff3 100644
+--- a/src/xenia/kernel/xsemaphore.h
++++ b/src/xenia/kernel/xsemaphore.h
+@@ -10,6 +10,7 @@
+ #ifndef XENIA_KERNEL_XSEMAPHORE_H_
+ #define XENIA_KERNEL_XSEMAPHORE_H_
+ 
++#include <atomic>
+ #include <mutex>
+ 
+ #include "xenia/base/threading.h"
+@@ -52,6 +53,9 @@ class XSemaphore : public XObject {
+   std::mutex count_lock_;
+ 
+   int32_t host_count_ = 0;
++
++  // HPEC (2026-12-03) : libérations en cours (voir hpec_reveil_apres_liberation, xsemaphore.cc)
++  std::atomic<int32_t> liberations_en_cours_{0};
+ };
+ 
+ }  // namespace kernel
+diff --git a/src/xenia/memory.cc b/src/xenia/memory.cc
+index 706bd48..ce971fc 100644
+--- a/src/xenia/memory.cc
++++ b/src/xenia/memory.cc
+@@ -1626,6 +1626,28 @@ bool BaseHeap::Protect(uint32_t address, uint32_t size, uint32_t protect,
+   return true;
+ }
+ 
++uint32_t BaseHeap::CountUnreservedPages(uint32_t low_address,
++                                        uint32_t high_address) const {
++  // HPEC (2026-12-03) : voir memory.h.
++  auto global_lock = global_critical_region_.Acquire();
++  const uint64_t heap_end = uint64_t(heap_base_) + heap_size_ - 1;
++  const uint64_t low = std::max<uint64_t>(low_address, heap_base_);
++  const uint64_t high = std::min<uint64_t>(high_address, heap_end);
++  if (low > high) {
++    return 0;
++  }
++  const size_t first = size_t((low - heap_base_) >> page_size_shift_);
++  const size_t last = std::min(size_t((high - heap_base_) >> page_size_shift_),
++                               page_table_.size() - 1);
++  uint32_t count = 0;
++  for (size_t i = first; i <= last; ++i) {
++    if (!page_table_[i].state) {
++      ++count;
++    }
++  }
++  return count;
++}
++
+ bool BaseHeap::QueryRegionInfo(uint32_t base_address,
+                                HeapAllocationInfo* out_info) {
+   uint32_t start_page_number = (base_address - heap_base_) >> page_size_shift_;
+@@ -1956,8 +1978,12 @@ bool PhysicalHeap::AllocRange(uint32_t low_address, uint32_t high_address,
+ bool PhysicalHeap::AllocSystemHeap(uint32_t size, uint32_t alignment,
+                                    uint32_t allocation_type, uint32_t protect,
+                                    bool top_down, uint32_t* out_address) {
+-  return Alloc(size, alignment, allocation_type, protect, top_down,
+-               out_address);
++  // HPEC, porté de dcwestra/xenia-edge c8fefa7fe : les réservations internes de Xenia vont par le haut dans la
++  // partition SYSTÈME (32 premiers Mo), comme celles du système d'une console, et laissent libre la mémoire du jeu.
++  const uint32_t physical_base = GetPhysicalAddress(heap_base_);
++  return AllocRange(
++      heap_base_, heap_base_ + (kSystemPhysicalMemoryEnd - 1) - physical_base,
++      size, alignment, allocation_type, protect, true, out_address);
+ }
+ 
+ bool PhysicalHeap::Decommit(uint32_t address, uint32_t size) {
+diff --git a/src/xenia/memory.h b/src/xenia/memory.h
+index 9cd67e3..0ddfe97 100644
+--- a/src/xenia/memory.h
++++ b/src/xenia/memory.h
+@@ -37,6 +37,10 @@ enum SystemHeapFlag : uint32_t {
+   kSystemHeapDefault = kSystemHeapVirtual,
+ };
+ 
++// HPEC (2026-12-02), porté de dcwestra/xenia-edge c8fefa7fe (BSD-3, mesuré sur console, noyau 17559) : la partition
++// système de la console est les 32 premiers Mo de la mémoire physique, celle du jeu le reste.
++constexpr uint32_t kSystemPhysicalMemoryEnd = 0x02000000;
++
+ enum class HeapType : uint8_t {
+   kGuestVirtual,
+   kGuestXex,
+@@ -144,6 +148,10 @@ class BaseHeap {
+     return total_page_count() - unreserved_page_count();
+   }
+ 
++  // HPEC (2026-12-03) : pages libres (non réservées) entre deux adresses du tas, bornes incluses.
++  uint32_t CountUnreservedPages(uint32_t low_address,
++                                uint32_t high_address) const;
++
+   // Type of specified heap
+   HeapType heap_type() const { return heap_type_; }
+ 
+diff --git a/src/xenia/ui/d3d12/d3d12_presenter.cc b/src/xenia/ui/d3d12/d3d12_presenter.cc
+index 554e901..6dc7e98 100644
+--- a/src/xenia/ui/d3d12/d3d12_presenter.cc
++++ b/src/xenia/ui/d3d12/d3d12_presenter.cc
+@@ -1093,8 +1093,10 @@ Presenter::PaintResult D3D12Presenter::PaintAndPresentImpl(
+   paint_context_.present_completion_timeline->SignalAndAdvance(direct_queue);
+   switch (present_result) {
+     case DXGI_ERROR_DEVICE_REMOVED:
++      provider_.HpecReleveDred("présentation");
+       return PaintResult::kGpuLostExternally;
+     case DXGI_ERROR_DEVICE_RESET:
++      provider_.HpecReleveDred("présentation, réinitialisation");
+       return PaintResult::kGpuLostResponsible;
+     default:
+       return SUCCEEDED(present_result) ? PaintResult::kPresented
+diff --git a/src/xenia/ui/d3d12/d3d12_provider.cc b/src/xenia/ui/d3d12/d3d12_provider.cc
+index 52954dd..814d49e 100644
+--- a/src/xenia/ui/d3d12/d3d12_provider.cc
++++ b/src/xenia/ui/d3d12/d3d12_provider.cc
+@@ -9,6 +9,8 @@
+ 
+ #include "xenia/ui/d3d12/d3d12_provider.h"
+ 
++#include <algorithm>
++#include <atomic>
+ #include <cstdlib>
+ 
+ #include "xenia/base/cvar.h"
+@@ -19,6 +21,10 @@
+ #include "xenia/ui/d3d12/d3d12_util.h"
+ DEFINE_bool(d3d12_debug, false, "Enable Direct3D 12 and DXGI debug layer.",
+             "D3D12");
++// HPEC (2026-12-02) : DRED (Device Removed Extended Data) — miettes automatiques + fautes de page, pour savoir
++// QUELLE opération de la carte a provoqué une perte du périphérique. Léger coût ; diagnostic seulement.
++DEFINE_bool(d3d12_dred, false,
++            "HPEC : activer le DRED et l'écrire dans le journal à la perte du périphérique.", "D3D12");
+ DEFINE_bool(d3d12_break_on_error, false,
+             "Break on Direct3D 12 validation errors.", "D3D12");
+ DEFINE_bool(d3d12_break_on_warning, false,
+@@ -240,6 +246,18 @@ bool D3D12Provider::Initialize() {
+     }
+   }
+ 
++  // HPEC : DRED, à activer AVANT la création du périphérique.
++  if (cvars::d3d12_dred) {
++    Microsoft::WRL::ComPtr<ID3D12DeviceRemovedExtendedDataSettings> dred_settings;
++    if (SUCCEEDED(pfn_d3d12_get_debug_interface_(IID_PPV_ARGS(&dred_settings)))) {
++      dred_settings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
++      dred_settings->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
++      XELOGI("HPEC DRED activé (miettes automatiques + fautes de page)");
++    } else {
++      XELOGW("HPEC DRED indisponible sur ce système");
++    }
++  }
++
+   // Enable the debug layer.
+   bool debug = cvars::d3d12_debug;
+   if (debug) {
+@@ -373,6 +391,32 @@ bool D3D12Provider::Initialize() {
+       d3d12_info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING,
+                                            true);
+     }
++    // HPEC (2026-12-02) : écrire AUSSITÔT dans le journal chaque erreur / corruption signalée par la couche de
++    // débogage (Windows 11 : ID3D12InfoQueue1), avec le fil qui l'a provoquée — sinon ces messages n'étaient
++    // recopiés que lors d'un échec de création de pipeline. Les 200 premiers seulement.
++    Microsoft::WRL::ComPtr<ID3D12InfoQueue1> d3d12_info_queue1;
++    if (SUCCEEDED(d3d12_info_queue->QueryInterface(IID_PPV_ARGS(&d3d12_info_queue1)))) {
++      DWORD cookie = 0;
++      HRESULT r = d3d12_info_queue1->RegisterMessageCallback(
++          [](D3D12_MESSAGE_CATEGORY categorie, D3D12_MESSAGE_SEVERITY gravite, D3D12_MESSAGE_ID id,
++             LPCSTR description, void*) {
++            if (gravite != D3D12_MESSAGE_SEVERITY_ERROR && gravite != D3D12_MESSAGE_SEVERITY_CORRUPTION) {
++              return;
++            }
++            static std::atomic<uint32_t> compte{0};
++            if (compte.fetch_add(1) >= 200) {
++              return;
++            }
++            XELOGE("HPEC D3D12 {} [ID {} catégorie {}] {}",
++                   gravite == D3D12_MESSAGE_SEVERITY_CORRUPTION ? "CORRUPTION" : "ERREUR", int(id),
++                   int(categorie), description ? description : "");
++            xe::FlushLog();
++          },
++          D3D12_MESSAGE_CALLBACK_FLAG_NONE, nullptr, &cookie);
++      XELOGI("HPEC couche de débogage D3D12 recopiée en direct : {}", SUCCEEDED(r) ? "oui" : "non");
++    } else if (debug) {
++      XELOGW("HPEC ID3D12InfoQueue1 indisponible : messages D3D12 non recopiés en direct");
++    }
+     d3d12_info_queue->Release();
+   }
+ 
+@@ -469,6 +513,16 @@ bool D3D12Provider::Initialize() {
+                                             &options13, sizeof(options13)))) {
+     alpha_blend_factor_supported_ = bool(options13.AlphaBlendFactorSupported);
+   }
++  // HPEC : capacité à interroger AVANT d'employer WriteBufferImmediate sur une liste directe.
++  write_buffer_immediate_direct_supported_ = false;
++  D3D12_FEATURE_DATA_D3D12_OPTIONS3 options3 = {};
++  if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS3,
++                                            &options3, sizeof(options3)))) {
++    write_buffer_immediate_direct_supported_ =
++        (options3.WriteBufferImmediateSupportFlags & D3D12_COMMAND_LIST_SUPPORT_FLAG_DIRECT) != 0;
++  }
++  XELOGI("HPEC WriteBufferImmediate sur liste directe : {}",
++         write_buffer_immediate_direct_supported_ ? "oui" : "non (compteurs d'occlusion par le chemin classique)");
+   virtual_address_bits_per_resource_ = 0;
+   D3D12_FEATURE_DATA_GPU_VIRTUAL_ADDRESS_SUPPORT virtual_address_support;
+   if (SUCCEEDED(device->CheckFeatureSupport(
+@@ -587,6 +641,58 @@ void D3D12Provider::LogD3D12DebugMessages() const {
+   info_queue->Release();
+ }
+ 
++void D3D12Provider::HpecReleveDred(const char* origine) const {
++  static std::atomic<bool> deja_fait{false};
++  if (!device_ || deja_fait.exchange(true)) {
++    return;
++  }
++  const HRESULT raison = device_->GetDeviceRemovedReason();
++  XELOGE("HPEC perte du périphérique D3D12 ({}) : raison {:08X}", origine, uint32_t(raison));
++  LogD3D12DebugMessages();  // messages encore stockés par la couche de débogage (réglage d3d12_debug)
++  Microsoft::WRL::ComPtr<ID3D12DeviceRemovedExtendedData> dred;
++  if (!cvars::d3d12_dred || FAILED(device_->QueryInterface(IID_PPV_ARGS(&dred)))) {
++    XELOGE("HPEC relevé DRED absent (réglage d3d12_dred éteint ou indisponible)");
++    xe::FlushLog();
++    return;
++  }
++  D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT miettes = {};
++  if (SUCCEEDED(dred->GetAutoBreadcrumbsOutput(&miettes))) {
++    uint32_t numero = 0;
++    for (const D3D12_AUTO_BREADCRUMB_NODE* noeud = miettes.pHeadAutoBreadcrumbNode; noeud && numero < 256;
++         noeud = noeud->pNext, ++numero) {
++      const uint32_t total = noeud->BreadcrumbCount;
++      const uint32_t faites = noeud->pLastBreadcrumbValue ? *noeud->pLastBreadcrumbValue : 0;
++      if (faites >= total) {
++        continue;  // liste exécutée en entier : pas en cause
++      }
++      XELOGE("HPEC DRED liste {} « {} » (file « {} ») : {} opérations terminées sur {}", numero,
++             noeud->pCommandListDebugNameA ? noeud->pCommandListDebugNameA : "",
++             noeud->pCommandQueueDebugNameA ? noeud->pCommandQueueDebugNameA : "", faites, total);
++      const uint32_t de = faites > 12 ? faites - 12 : 0;
++      const uint32_t a = std::min(total, faites + 6);
++      for (uint32_t i = de; i < a; ++i) {
++        XELOGE("HPEC DRED   {}{:5} opération {}", i == faites ? ">" : " ", i,
++               int(noeud->pCommandHistory[i]));
++      }
++    }
++  }
++  D3D12_DRED_PAGE_FAULT_OUTPUT faute = {};
++  if (SUCCEEDED(dred->GetPageFaultAllocationOutput(&faute))) {
++    XELOGE("HPEC DRED faute de page à l'adresse GPU {:016X}", uint64_t(faute.PageFaultVA));
++    uint32_t n = 0;
++    for (auto* r = faute.pHeadExistingAllocationNode; r && n < 32; r = r->pNext, ++n) {
++      XELOGE("HPEC DRED   ressource existante « {} » type {}", r->ObjectNameA ? r->ObjectNameA : "",
++             int(r->AllocationType));
++    }
++    n = 0;
++    for (auto* r = faute.pHeadRecentFreedAllocationNode; r && n < 32; r = r->pNext, ++n) {
++      XELOGE("HPEC DRED   ressource libérée récemment « {} » type {}", r->ObjectNameA ? r->ObjectNameA : "",
++             int(r->AllocationType));
++    }
++  }
++  xe::FlushLog();
++}
++
+ }  // namespace d3d12
+ }  // namespace ui
+ }  // namespace xe
+diff --git a/src/xenia/ui/d3d12/d3d12_provider.h b/src/xenia/ui/d3d12/d3d12_provider.h
+index 6542341..722743a 100644
+--- a/src/xenia/ui/d3d12/d3d12_provider.h
++++ b/src/xenia/ui/d3d12/d3d12_provider.h
+@@ -51,6 +51,9 @@ class D3D12Provider : public GraphicsProvider {
+   }
+   ID3D12Device* GetDevice() const { return device_; }
+   ID3D12CommandQueue* GetDirectQueue() const { return direct_queue_; }
++  // HPEC (2026-12-02) : à la perte du périphérique, écrire dans le journal la raison et le relevé DRED (dernières
++  // opérations de la carte, faute de page) — réglage d3d12_dred. Une seule fois par session.
++  void HpecReleveDred(const char* origine) const;
+ 
+   uint32_t GetDescriptorSize(D3D12_DESCRIPTOR_HEAP_TYPE type) const {
+     return descriptor_sizes_[type];
+@@ -114,6 +117,11 @@ class D3D12Provider : public GraphicsProvider {
+   bool AreRasterizerOrderedViewsSupported() const {
+     return rasterizer_ordered_views_supported_;
+   }
++  // HPEC (2026-12-02) : WriteBufferImmediate autorisé sur les listes de commandes DIRECTES (OPTIONS3) — ce n'est
++  // pas le cas de toutes les cartes (Intel HD 520 : non → appel invalide → perte du périphérique).
++  bool IsWriteBufferImmediateDirectSupported() const {
++    return write_buffer_immediate_direct_supported_;
++  }
+   bool IsAlphaBlendFactorSupported() const {
+     return alpha_blend_factor_supported_;
+   }
+@@ -215,6 +223,7 @@ class D3D12Provider : public GraphicsProvider {
+   bool rasterizer_ordered_views_supported_;
+   bool alpha_blend_factor_supported_;
+   bool unaligned_block_textures_supported_;
++  bool write_buffer_immediate_direct_supported_ = false;
+ };
+ 
+ }  // namespace d3d12
+diff --git a/src/xenia/vfs/devices/disc_image_device.cc b/src/xenia/vfs/devices/disc_image_device.cc
+index 123d5a2..b70684c 100644
+--- a/src/xenia/vfs/devices/disc_image_device.cc
++++ b/src/xenia/vfs/devices/disc_image_device.cc
+@@ -45,6 +45,7 @@ bool DiscImageDevice::Initialize() {
+            static_cast<int32_t>(result));
+     return false;
+   }
++  game_offset_ = state.game_offset;  // HPEC : voir game_offset()
+ 
+   result = ReadAllEntries(&state, state.ptr + state.root_offset);
+   if (result != Error::kSuccess) {
+diff --git a/src/xenia/vfs/devices/disc_image_device.h b/src/xenia/vfs/devices/disc_image_device.h
+index 3b09894..48b8dcf 100644
+--- a/src/xenia/vfs/devices/disc_image_device.h
++++ b/src/xenia/vfs/devices/disc_image_device.h
+@@ -45,7 +45,12 @@ class DiscImageDevice : public Device {
+   uint32_t sectors_per_allocation_unit() const override { return 1; }
+   uint32_t bytes_per_sector() const override { return 0x200; }
+ 
++  // HPEC (2026-12-02) : début (octets) de la partition du jeu dans l'image ; sert aux numéros de secteur
++  // (XFileSectorInformation) et aux lectures directes sur la racine du disque (moteurs de son qui lisent par secteur)
++  size_t game_offset() const { return game_offset_; }
++
+  private:
++  size_t game_offset_ = 0;
+   enum class Error {
+     kSuccess = 0,
+     kErrorOutOfMemory = -1,
+diff --git a/src/xenia/vfs/devices/disc_image_file.cc b/src/xenia/vfs/devices/disc_image_file.cc
+index d1db59d..8ce0c6d 100644
+--- a/src/xenia/vfs/devices/disc_image_file.cc
++++ b/src/xenia/vfs/devices/disc_image_file.cc
+@@ -10,6 +10,7 @@
+ #include "xenia/vfs/devices/disc_image_file.h"
+ 
+ #include "xenia/base/logging.h"
++#include "xenia/vfs/devices/disc_image_device.h"
+ #include "xenia/vfs/devices/disc_image_entry.h"
+ namespace xe {
+ namespace vfs {
+@@ -23,6 +24,26 @@ void DiscImageFile::Destroy() { delete this; }
+ 
+ X_STATUS DiscImageFile::ReadSync(std::span<uint8_t> buffer, size_t byte_offset,
+                                  size_t* out_bytes_read) {
++  if (!entry_->parent()) {
++    // HPEC (2026-12-02) : la RACINE ouverte comme fichier = le volume du jeu lu directement, comme sur une console
++    // (des moteurs de son lisent leurs flux par numéro de secteur, XFileSectorInformation) ; dans Xenia d'origine,
++    // la racine a une taille de 0 → « fin de fichier » → Harry Potter pour Kinect plantait au chargement des sons.
++    auto device = static_cast<DiscImageDevice*>(entry_->device());
++    const size_t debut = device->game_offset() + byte_offset;
++    const size_t taille_image = entry_->mmap()->size();
++    static uint32_t traces_hpec = 0;
++    if (traces_hpec++ < 60) {
++      XELOGI("HPEC lecture directe du volume : position {:X} (secteur {:X}) taille {:X}", byte_offset,
++             byte_offset / 0x800, buffer.size());
++    }
++    if (debut >= taille_image) {
++      return X_STATUS_END_OF_FILE;
++    }
++    const size_t longueur = std::min(buffer.size(), taille_image - debut);
++    std::memcpy(buffer.data(), entry_->mmap()->data() + debut, longueur);
++    *out_bytes_read = longueur;
++    return X_STATUS_SUCCESS;
++  }
+   if (byte_offset >= entry_->size()) {
+     return X_STATUS_END_OF_FILE;
+   }
+diff --git a/tools/kinect_runtime/xenia_kinect.cpp b/tools/kinect_runtime/xenia_kinect.cpp
+index 2e1f94c..93e5cae 100644
+--- a/tools/kinect_runtime/xenia_kinect.cpp
++++ b/tools/kinect_runtime/xenia_kinect.cpp
+@@ -49,6 +49,16 @@ std::atomic<bool> g_closing{false};
+ // (devices found, firmware, interfaces) are passed on then, for diagnosis.
+ std::atomic<bool> g_opening{false};
+ 
++// HPEC (2026-12-03) : état du moteur d'inclinaison, échangé sans verrou entre le fil d'événements de libfreenect
++// (seul à parler au moteur) et xk_set_tilt / xk_get_tilt (appelés par le jeu à chaque image).
++constexpr int kNoTiltRequest = -1000;
++std::atomic<bool> g_motor{false};          // un moteur est ouvert
++std::atomic<bool> g_tilt_read{false};      // au moins un état a été lu
++std::atomic<int> g_tilt_request{kNoTiltRequest};
++std::atomic<int> g_accel_x{0}, g_accel_y{0}, g_accel_z{0};
++std::atomic<double> g_tilt_degrees{0.0};
++std::atomic<bool> g_tilt_moving{false};
++
+ void Log(int level, const std::string& message) {
+   if (message.find("LIBUSB_ERROR_ACCESS") != std::string::npos) {
+     g_access_denied = true;
+@@ -105,6 +115,7 @@ class Kinect1Sensor final : public Sensor {
+           "missing or not on WinUSB; the light will not change)");
+     } else {
+       Log(3, "libfreenect: opened the camera and the motor");
++      motor_ = true;
+     }
+     freenect_set_user(device_, this);
+     const size_t pixels = size_t(width) * height;
+@@ -129,17 +140,60 @@ class Kinect1Sensor final : public Sensor {
+       return XK_ERROR_START_FAILED;
+     }
+     freenect_set_led(device_, LED_GREEN);
++    // HPEC : premier état du moteur lu tout de suite (journal de vérification des axes, à l'ouverture).
++    if (motor_) {
++      g_tilt_request = kNoTiltRequest;
++      UpdateTilt();
++      Log(3, "HPEC moteur : accéléromètre brut " + std::to_string(g_accel_x.load()) + " " +
++                 std::to_string(g_accel_y.load()) + " " + std::to_string(g_accel_z.load()) +
++                 ", angle mesuré " + std::to_string(g_tilt_degrees.load()) + " degrés");
++      g_motor = true;
++    }
+     events_ = std::thread([this]() {
++      auto last_tilt = std::chrono::steady_clock::now();
+       while (!stop_) {
+         timeval timeout = {0, 100000};
+         if (freenect_process_events_timeout(context_, &timeout) < 0) {
+           break;
+         }
++        // HPEC : le moteur n'est piloté QUE depuis ce fil (libfreenect n'est pas fait pour deux fils à la fois).
++        if (motor_) {
++          const int request = g_tilt_request.exchange(kNoTiltRequest);
++          if (request != kNoTiltRequest) {
++            freenect_set_tilt_degs(device_, double(request));
++          }
++          const auto now = std::chrono::steady_clock::now();
++          if (request != kNoTiltRequest || now - last_tilt >= std::chrono::milliseconds(66)) {
++            last_tilt = now;
++            UpdateTilt();
++          }
++        }
+       }
+     });
+     return XK_OK;
+   }
+ 
++  // HPEC : relit l'état du moteur (transfert de contrôle USB) et le range pour xk_get_tilt.
++  void UpdateTilt() {
++    if (freenect_update_tilt_state(device_) < 0) {
++      return;
++    }
++    freenect_raw_tilt_state* state = freenect_get_tilt_state(device_);
++    if (!state) {
++      return;
++    }
++    g_accel_x = state->accelerometer_x;
++    g_accel_y = state->accelerometer_y;
++    g_accel_z = state->accelerometer_z;
++    const bool moving = state->tilt_status == TILT_STATUS_MOVING;
++    g_tilt_moving = moving;
++    // Pendant un mouvement, le moteur ne donne pas d'angle valide (-128) : on garde le dernier.
++    if (!moving && state->tilt_angle != -128) {
++      g_tilt_degrees = freenect_get_tilt_degs(state);
++    }
++    g_tilt_read = true;
++  }
++
+   int Read(uint8_t* rgb, uint16_t* depth, int timeout_ms) override {
+     std::unique_lock<std::mutex> lock(mutex_);
+     if (!frame_cv_.wait_for(lock, std::chrono::milliseconds(timeout_ms),
+@@ -184,6 +238,8 @@ class Kinect1Sensor final : public Sensor {
+   }
+ 
+   void Close() {
++    g_motor = false;
++    g_tilt_read = false;
+     stop_ = true;
+     if (events_.joinable()) {
+       events_.join();
+@@ -203,6 +259,7 @@ class Kinect1Sensor final : public Sensor {
+ 
+   freenect_context* context_ = nullptr;
+   freenect_device* device_ = nullptr;
++  bool motor_ = false;  // HPEC : moteur ouvert avec la caméra
+   std::thread events_;
+   std::atomic<bool> stop_{false};
+   std::mutex mutex_;
+@@ -505,3 +562,33 @@ XK_API void xk_close(void) {
+   std::lock_guard<std::mutex> lock(g_mutex);
+   CloseSensor();
+ }
++
++// HPEC (2026-12-03) : sans verrou général (xk_read le garde en attendant une image) ; voir xenia_kinect.h.
++XK_API int xk_set_tilt(int degrees) {
++  if (!g_motor) {
++    return XK_ERROR_NOT_OPEN;
++  }
++  g_tilt_request = std::clamp(degrees, -27, 27);
++  return XK_OK;
++}
++
++XK_API int xk_get_tilt(int16_t* accel_xyz, double* degrees, int* moving) {
++  if (!g_motor) {
++    return XK_ERROR_NOT_OPEN;
++  }
++  if (!g_tilt_read) {
++    return XK_TIMEOUT;
++  }
++  if (accel_xyz) {
++    accel_xyz[0] = int16_t(g_accel_x.load());
++    accel_xyz[1] = int16_t(g_accel_y.load());
++    accel_xyz[2] = int16_t(g_accel_z.load());
++  }
++  if (degrees) {
++    *degrees = g_tilt_degrees.load();
++  }
++  if (moving) {
++    *moving = g_tilt_moving ? 1 : 0;
++  }
++  return XK_OK;
++}
+diff --git a/tools/kinect_runtime/xenia_kinect.h b/tools/kinect_runtime/xenia_kinect.h
+index feb15ff..279f52d 100644
+--- a/tools/kinect_runtime/xenia_kinect.h
++++ b/tools/kinect_runtime/xenia_kinect.h
+@@ -70,4 +70,14 @@ XK_API int xk_read(uint8_t* rgb, uint16_t* depth, int timeout_ms);
+ // Stops streaming, turns the light off and releases the sensor.
+ XK_API void xk_close(void);
+ 
++// HPEC (2026-12-03) : vrai moteur d'inclinaison et vrai accéléromètre de la Kinect 360 (le fork les simulait).
++// Exports FACULTATIFS (Xenia les cherche par GetProcAddress ; absents = moteur virtuel). Aucun des deux n'attend :
++// la demande est exécutée et l'état relu par le fil d'événements de libfreenect (~15 fois par seconde).
++// Demande une inclinaison (degrés, -27..27). XK_ERROR_NOT_OPEN si aucun moteur n'est ouvert.
++XK_API int xk_set_tilt(int degrees);
++// Dernier état lu : accéléromètre brut (3 valeurs, ~819 par g), angle mesuré par le moteur (degrés, vers le haut
++// positif ; garde la dernière valeur valide pendant un mouvement), moteur en mouvement. XK_ERROR_NOT_OPEN sans moteur,
++// XK_TIMEOUT si aucun état n'a encore été lu.
++XK_API int xk_get_tilt(int16_t* accel_xyz, double* degrees, int* moving);
++
+ #endif  // XENIA_KINECT_H_

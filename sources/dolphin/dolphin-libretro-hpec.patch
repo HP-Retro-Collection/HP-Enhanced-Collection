@@ -1,0 +1,91 @@
+diff --git a/Source/Core/Core/HW/WiimoteReal/WiimoteReal.cpp b/Source/Core/Core/HW/WiimoteReal/WiimoteReal.cpp
+index 1c0529c..f7bf672 100644
+--- a/Source/Core/Core/HW/WiimoteReal/WiimoteReal.cpp
++++ b/Source/Core/Core/HW/WiimoteReal/WiimoteReal.cpp
+@@ -243,6 +243,7 @@ void Wiimote::ClearReadQueue()
+ void Wiimote::EventLinked()
+ {
+   m_is_linked = true;
++  m_boutons_hors_liaison = 0;   // HPEC
+ 
+   ClearReadQueue();
+   ResetDataReporting();
+@@ -310,6 +311,19 @@ bool Wiimote::Read()
+     rpt.resize(result);
+     m_read_reports.Push(std::move(rpt));
+   }
++  else if (result >= 4)
++  {
++    // HPEC : Wiimote lâchée par le logiciel émulé → seuls ses boutons sont retenus (pour la reconnexion sur appui)
++    const auto mode = InputReportID(rpt[1]);
++    if (DataReportBuilder::IsValidMode(mode))
++    {
++      auto lecteur = MakeDataReportManipulator(mode, rpt.data() + 2);
++      ButtonData boutons = {};
++      lecteur->GetCoreData(&boutons);
++      if (boutons.hex & ButtonData::BUTTON_MASK)
++        m_boutons_hors_liaison.fetch_or(boutons.hex & ButtonData::BUTTON_MASK);
++    }
++  }
+ 
+   return result != 0;
+ }
+@@ -480,6 +494,14 @@ void Wiimote::Update(const WiimoteEmu::DesiredWiimoteState& target_state)
+ 
+ ButtonData Wiimote::GetCurrentlyPressedButtons()
+ {
++  // HPEC : hors liaison, les boutons retenus par le fil de lecture (un appui bref n'est pas perdu entre deux lectures)
++  if (!m_is_linked)
++  {
++    ButtonData boutons = {};
++    boutons.hex = m_boutons_hors_liaison.exchange(0);
++    return boutons;
++  }
++
+   Report& rpt = m_last_input_report;
+   if (rpt.size() >= 4)
+   {
+diff --git a/Source/Core/Core/HW/WiimoteReal/WiimoteReal.h b/Source/Core/Core/HW/WiimoteReal/WiimoteReal.h
+index 1512d13..3771441 100644
+--- a/Source/Core/Core/HW/WiimoteReal/WiimoteReal.h
++++ b/Source/Core/Core/HW/WiimoteReal/WiimoteReal.h
+@@ -152,6 +152,12 @@ private:
+ 
+   std::atomic<bool> m_is_linked = false;
+ 
++  // HPEC (2026-12-03) : boutons appuyés pendant que le logiciel émulé a LÂCHÉ la Wiimote (m_is_linked faux). Read()
++  // jette alors ses rapports, et GetCurrentlyPressedButtons() lisait m_last_input_report, vidé par EmuStop : un appui
++  // ne réveillait jamais la Wiimote (HP6 Wii, joueur 2 attendu). Le fil de lecture accumule ici les boutons des
++  // rapports de données reçus hors liaison ; le fil de l'émulation les lit et les remet à zéro.
++  std::atomic<u16> m_boutons_hors_liaison = 0;
++
+   // We track the speaker state to convert unnecessary speaker data into rumble reports.
+   bool m_speaker_enable = false;
+   bool m_speaker_mute = false;
+diff --git a/Source/Core/Core/IOS/USB/Bluetooth/WiimoteDevice.cpp b/Source/Core/Core/IOS/USB/Bluetooth/WiimoteDevice.cpp
+index 8ee77e5..c273436 100644
+--- a/Source/Core/Core/IOS/USB/Bluetooth/WiimoteDevice.cpp
++++ b/Source/Core/Core/IOS/USB/Bluetooth/WiimoteDevice.cpp
+@@ -20,6 +20,7 @@
+ #include "Core/HW/WiimoteCommon/WiimoteConstants.h"
+ #include "Core/HW/WiimoteCommon/WiimoteHid.h"
+ #include "Core/HW/WiimoteEmu/DesiredWiimoteState.h"
++#include "Core/HW/WiimoteReal/WiimoteReal.h"
+ #include "Core/Host.h"
+ #include "Core/IOS/USB/Bluetooth/BTEmu.h"
+ #include "Core/IOS/USB/Bluetooth/WiimoteHIDAttr.h"
+@@ -281,7 +282,13 @@ void WiimoteDevice::EventDisconnect(u8 reason)
+ void WiimoteDevice::SetSource(WiimoteCommon::HIDWiimote* hid_source)
+ {
+ #ifdef __LIBRETRO__
+-  if(!hid_source)
++  // HPEC (2026-12-03) : la garde de libretro (« mode cœur unique ») garde l'ancienne source quand la nouvelle est nulle.
++  // Pour une VRAIE Wiimote qui disparaît (éteinte : HandleWiimoteDisconnect vide son emplacement puis appelle
++  // UpdateSource), l'ancienne source est l'objet WiimoteReal::Wiimote qui va être DÉTRUIT : la garder laissait un
++  // pointeur pendant, et la boucle de BluetoothEmuDevice::Update plantait en appelant m_hid_source->PrepareInput (appel
++  // virtuel sur l'objet libéré, MESURÉ : dolphin_libretro.dll+0x192584). Une vraie Wiimote est donc oubliée
++  // proprement, comme dans le Dolphin d'origine ; la garde reste pour les Wiimote émulées.
++  if (!hid_source && !dynamic_cast<WiimoteReal::Wiimote*>(m_hid_source))
+     return;
+ #endif
+   if (m_hid_source && IsConnected())
