@@ -31,7 +31,7 @@ These are guidelines, not barriers: the launcher blocks nothing. They come from 
 
 No drive in your PC? Another computer on the same local network can read the disc for it: Accio puts a small program on your desktop to copy over there. It only reads.
 
-All versions of the console games, whatever their region, should normally be supported. Some re-releases of the PC games, however, may not be recognised by the launcher.
+All versions of the console games, whatever their region, should normally be supported. PC games missing from the reference databases are recognised by their contents, and the launcher reads their languages from the disc.
 
 The DVD section is certified for the original French editions of the bonus DVDs, but not for their other localisations.
 

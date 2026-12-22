@@ -116,7 +116,9 @@ Shockwave y QuickTime solo sirven para el contenido para PC de los DVD de extras
 - **Móvil**: jar
 - **Archivos comprimidos**: zip, rar, 7z, también en varios volúmenes
 
-Accio identifica el juego por su contenido, nunca por el nombre del archivo, y después compara su huella con las bases Redump, No-Intro, JARchive o GOG. Una copia ausente de estas bases puede aceptarse; en ese caso se indica como no certificada.
+Accio identifica el juego por su contenido, nunca por el nombre del archivo, y después compara su huella con las bases Redump, No-Intro, JARchive o GOG. Una copia de consola ausente de estas bases puede aceptarse; en ese caso se indica como no certificada.
+
+Un juego de PC ausente de estas bases se reconoce por los archivos que todas sus ediciones tienen en común: mapas, músicas, texturas, decorados. Accio indica entonces si está autenticado, cuando todos esos archivos son los originales, o modificado. Los idiomas se leen en el propio disco: español, italiano, portugués, inglés, francés o alemán, según la edición.
 
 ## Mods y packs de texturas
 
@@ -150,7 +152,7 @@ Si es idéntica, pueden darse tres casos.
 
 ## Límites conocidos
 
-- Todas las versiones de los juegos de consola, sea cual sea su región, deberían ser compatibles. En cambio, algunas reediciones de los juegos de PC podrían no ser reconocidas por el launcher.
+- Todas las versiones de los juegos de consola, sea cual sea su región, deberían ser compatibles. Los juegos de PC que no figuran en las bases de referencia se reconocen por su contenido, y el launcher lee sus idiomas en el disco.
 - La sección de DVD está certificada para las ediciones originales francesas de los DVD de extras, pero no para sus demás localizaciones.
 - Los enlaces a los antiguos sitios de internet están desactivados. Las demos de los videojuegos de la época no se ejecutan: estos juegos se encuentran en versión completa en la colección.
 - Para Harry Potter y la cámara secreta en Windows, la versión de 64 bits de MetallicaFan212 y todos los mods asociados a ella lamentablemente todavía no son compatibles: la voluntad existe, pero la ausencia de su código fuente hace que la tarea sea técnicamente complicada.

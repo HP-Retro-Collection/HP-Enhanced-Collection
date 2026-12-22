@@ -31,7 +31,7 @@ Son orientaciones, no barreras: el launcher no bloquea nada. Proceden de nuestra
 
 ¿Su PC no tiene lector? Otro ordenador de la misma red local puede leer el disco en su lugar: Accio deja en su escritorio un pequeño programa para copiarlo allí. Solo lee.
 
-Todas las versiones de los juegos de consola, sea cual sea su región, deberían ser compatibles. En cambio, algunas reediciones de los juegos de PC podrían no ser reconocidas por el launcher.
+Todas las versiones de los juegos de consola, sea cual sea su región, deberían ser compatibles. Los juegos de PC que no figuran en las bases de referencia se reconocen por su contenido, y el launcher lee sus idiomas en el disco.
 
 La sección de DVD está certificada para las ediciones originales francesas de los DVD de extras, pero no para sus demás localizaciones.
 

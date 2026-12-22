@@ -31,7 +31,7 @@ Sono indicazioni, non barriere: il launcher non blocca nulla. Derivano dalle nos
 
 Il suo PC non ha un lettore? Un altro computer della stessa rete locale può leggere il disco al suo posto: Accio mette sul desktop un piccolo programma da copiarvi. Esegue solo letture.
 
-Tutte le versioni dei giochi per console, qualunque sia la loro regione, dovrebbero essere supportate. Alcune riedizioni dei giochi PC, invece, potrebbero non essere riconosciute dal launcher.
+Tutte le versioni dei giochi per console, qualunque sia la loro regione, dovrebbero essere supportate. I giochi PC assenti dai database di riferimento vengono riconosciuti dal loro contenuto, e il launcher legge le loro lingue dal disco.
 
 La sezione DVD è certificata per le edizioni originali francesi dei DVD bonus, ma non per le loro altre localizzazioni.
 

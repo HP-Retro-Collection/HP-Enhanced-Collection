@@ -116,7 +116,9 @@ O Shockwave e o QuickTime só servem para os conteúdos para PC dos DVD bónus. 
 - **Telemóvel**: jar
 - **Ficheiros comprimidos**: zip, rar, 7z, incluindo em vários volumes
 
-O Accio identifica o jogo pelo conteúdo, nunca pelo nome do ficheiro, e depois compara a sua impressão com as bases Redump, No-Intro, JARchive ou GOG. Uma cópia ausente destas bases pode ser aceite; é então assinalada como não certificada.
+O Accio identifica o jogo pelo conteúdo, nunca pelo nome do ficheiro, e depois compara a sua impressão com as bases Redump, No-Intro, JARchive ou GOG. Uma cópia de consola ausente destas bases pode ser aceite; é então assinalada como não certificada.
+
+Um jogo de PC ausente destas bases é reconhecido pelos ficheiros que todas as suas edições têm em comum: mapas, músicas, texturas, cenários. O Accio diz então se está autenticado, quando todos esses ficheiros são os originais, ou modificado. As línguas são lidas no próprio disco: espanhol, italiano, português, inglês, francês ou alemão, consoante a edição.
 
 ## Mods e pacotes de texturas
 
@@ -150,7 +152,7 @@ Se for idêntica, podem ocorrer três casos.
 
 ## Limites conhecidos
 
-- Todas as versões dos jogos de consola, seja qual for a região, deverão ser suportadas. Em contrapartida, algumas reedições dos jogos de PC podem não ser reconhecidas pelo launcher.
+- Todas as versões dos jogos de consola, seja qual for a região, deverão ser suportadas. Os jogos de PC ausentes das bases de referência são reconhecidos pelo seu conteúdo, e o launcher lê as suas línguas no disco.
 - A secção de DVD está certificada para as edições originais francesas dos DVD bónus, mas não para as respetivas outras localizações.
 - As ligações para os antigos sítios da internet estão desativadas. As demos dos videojogos da época não arrancam: estes jogos encontram-se em versão completa na coleção.
 - Para Harry Potter e a Câmara dos Segredos no Windows, a versão de 64 bits de MetallicaFan212 e todos os mods associados infelizmente ainda não são suportados: a vontade existe, mas a ausência do respetivo código-fonte torna a tarefa tecnicamente complicada.

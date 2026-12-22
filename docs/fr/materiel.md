@@ -31,7 +31,7 @@ Ce sont des repères, pas des barrières : le launcher ne bloque rien. Ils vienn
 
 Votre PC n'a pas de lecteur ? Un autre ordinateur du même réseau local peut lire le disque pour lui : Accio dépose sur votre bureau un petit programme à y copier. Il ne fait que lire.
 
-Toutes les versions des jeux consoles, quelle que soit leur zone, sont normalement prises en charge. En revanche, certaines rééditions de jeux PC peuvent ne pas être reconnues par le launcher.
+Toutes les versions des jeux consoles, quelle que soit leur zone, sont normalement prises en charge. Les jeux PC absents des bases de référence sont reconnus par leur contenu, et le launcher lit leurs langues sur le disque.
 
 La partie DVD est certifiée pour les éditions originales françaises des DVD bonus, mais pas pour leurs autres localisations.
 

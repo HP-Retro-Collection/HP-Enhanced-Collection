@@ -116,7 +116,9 @@ Shockwave e QuickTime servono solo ai contenuti per PC dei DVD bonus. Vengono es
 - **Cellulare**: jar
 - **Archivi**: zip, rar, 7z, anche in più volumi
 
-Accio identifica il gioco dal contenuto, mai dal nome del file, poi ne confronta l'impronta con i database Redump, No-Intro, JARchive o GOG. Una copia assente da questi database può essere accettata; viene allora segnalata come non certificata.
+Accio identifica il gioco dal contenuto, mai dal nome del file, poi ne confronta l'impronta con i database Redump, No-Intro, JARchive o GOG. Una copia per console assente da questi database può essere accettata; viene allora segnalata come non certificata.
+
+Un gioco PC assente da questi database viene riconosciuto dai file che tutte le sue edizioni hanno in comune: mappe, musiche, texture, scenari. Accio indica allora se è autenticato, quando tutti questi file sono originali, oppure modificato. Le lingue vengono lette dal disco stesso: spagnolo, italiano, portoghese, inglese, francese o tedesco, a seconda dell'edizione.
 
 ## Mod e pacchetti di texture
 
@@ -150,7 +152,7 @@ Se è identica, possono presentarsi tre casi.
 
 ## Limiti noti
 
-- Tutte le versioni dei giochi per console, qualunque sia la loro regione, dovrebbero essere supportate. Alcune riedizioni dei giochi PC, invece, potrebbero non essere riconosciute dal launcher.
+- Tutte le versioni dei giochi per console, qualunque sia la loro regione, dovrebbero essere supportate. I giochi PC assenti dai database di riferimento vengono riconosciuti dal loro contenuto, e il launcher legge le loro lingue dal disco.
 - La sezione DVD è certificata per le edizioni originali francesi dei DVD bonus, ma non per le loro altre localizzazioni.
 - I collegamenti ai vecchi siti internet sono disattivati. Le demo dei videogiochi dell'epoca non si avviano: questi giochi si trovano in versione completa nella collezione.
 - Per Harry Potter e la camera dei segreti su Windows, la versione a 64 bit di MetallicaFan212 e tutte le mod a essa associate purtroppo non sono ancora supportate: la volontà c'è, ma l'assenza del suo codice sorgente rende il compito tecnicamente complicato.

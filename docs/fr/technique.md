@@ -116,7 +116,9 @@ Shockwave et QuickTime ne servent qu'à la partie PC des DVD bonus. Ils sont ext
 - **Mobile** : jar
 - **Archives** : zip, rar, 7z, y compris en plusieurs volumes
 
-Accio identifie le jeu par son contenu, jamais par son nom de fichier, puis compare son empreinte aux bases Redump, No-Intro, JARchive ou GOG. Une copie absente de ces bases peut être acceptée ; elle est alors signalée comme non certifiée.
+Accio identifie le jeu par son contenu, jamais par son nom de fichier, puis compare son empreinte aux bases Redump, No-Intro, JARchive ou GOG. Une copie de console absente de ces bases peut être acceptée ; elle est alors signalée comme non certifiée.
+
+Un jeu PC absent de ces bases est reconnu par les fichiers que toutes ses éditions ont en commun : cartes, musiques, textures, décors. Accio dit alors s'il est authentifié, quand tous ces fichiers sont d'origine, ou modifié. Les langues sont lues sur le disque lui-même : espagnol, italien, portugais, anglais, français ou allemand, selon l'édition.
 
 ## Mods et packs de textures
 
@@ -150,7 +152,7 @@ Si elle est identique, trois cas peuvent se présenter.
 
 ## Limites connues
 
-- Toutes les versions des jeux consoles, quelle que soit leur zone, sont normalement prises en charge. En revanche, certaines rééditions de jeux PC peuvent ne pas être reconnues par le launcher.
+- Toutes les versions des jeux consoles, quelle que soit leur zone, sont normalement prises en charge. Les jeux PC absents des bases de référence sont reconnus par leur contenu, et le launcher lit leurs langues sur le disque.
 - La partie DVD est certifiée pour les éditions originales françaises des DVD bonus, mais pas pour leurs autres localisations.
 - Les liens vers les anciens sites internet sont coupés. Les démos des jeux vidéo de l'époque ne se lancent pas : ces jeux se trouvent en version intégrale dans la collection.
 - Pour Harry Potter et la Chambre des secrets sur Windows, la version 64 bits de MetallicaFan212 et tous les mods qui lui sont associés ne sont malheureusement pas encore pris en charge : la volonté est là, mais l'absence de son code source rend la tâche techniquement compliquée.

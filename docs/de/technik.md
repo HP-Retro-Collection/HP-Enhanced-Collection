@@ -116,7 +116,9 @@ Shockwave und QuickTime dienen nur den PC-Inhalten der Bonus-DVDs. Sie werden in
 - **Handy**: jar
 - **Archive**: zip, rar, 7z, auch mehrteilig
 
-Accio erkennt ein Spiel an seinem Inhalt, nie am Dateinamen, und vergleicht dann seine Prüfsumme mit den Datenbanken Redump, No-Intro, JARchive oder GOG. Eine Kopie, die dort fehlt, kann angenommen werden; sie wird dann als nicht zertifiziert gekennzeichnet.
+Accio erkennt ein Spiel an seinem Inhalt, nie am Dateinamen, und vergleicht dann seine Prüfsumme mit den Datenbanken Redump, No-Intro, JARchive oder GOG. Eine Konsolenkopie, die dort fehlt, kann angenommen werden; sie wird dann als nicht zertifiziert gekennzeichnet.
+
+Ein PC-Spiel, das dort fehlt, wird an den Dateien erkannt, die alle seine Ausgaben gemeinsam haben: Karten, Musik, Texturen, Kulissen. Accio gibt dann an, ob es bestätigt ist, wenn alle diese Dateien die Originale sind, oder geändert. Die Sprachen werden von der Disc selbst gelesen: Spanisch, Italienisch, Portugiesisch, Englisch, Französisch oder Deutsch, je nach Ausgabe.
 
 ## Mods und Texturpakete
 
@@ -150,7 +152,7 @@ Stimmt sie überein, sind drei Fälle möglich.
 
 ## Bekannte Grenzen
 
-- Alle Versionen der Konsolenspiele sollten unabhängig von ihrer Region unterstützt werden. Einige Neuauflagen der PC-Spiele werden vom Launcher dagegen möglicherweise nicht erkannt.
+- Alle Versionen der Konsolenspiele sollten unabhängig von ihrer Region unterstützt werden. PC-Spiele, die in den Referenzdatenbanken fehlen, werden an ihrem Inhalt erkannt, und der Launcher liest ihre Sprachen von der Disc.
 - Der DVD-Bereich ist für die französischen Originalausgaben der Bonus-DVDs zertifiziert, nicht aber für ihre anderen Lokalisierungen.
 - Die Links zu den alten Internetseiten sind deaktiviert. Die Demos der damaligen Videospiele starten nicht: Diese Spiele sind als Vollversion in der Sammlung enthalten.
 - Für Harry Potter und die Kammer des Schreckens unter Windows werden die 64-Bit-Version von MetallicaFan212 und alle dazugehörigen Mods leider noch nicht unterstützt: Der Wille ist da, doch ohne ihren Quellcode ist die Aufgabe technisch kompliziert.

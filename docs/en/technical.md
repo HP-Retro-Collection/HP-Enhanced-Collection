@@ -116,7 +116,9 @@ Shockwave and QuickTime are only used for the PC content of the bonus DVDs. They
 - **Mobile**: jar
 - **Archives**: zip, rar, 7z, including multi-volume archives
 
-Accio identifies a game by its contents, never by its file name, then compares its checksum with the Redump, No-Intro, JARchive or GOG databases. A copy missing from these databases may be accepted; it is then shown as not certified.
+Accio identifies a game by its contents, never by its file name, then compares its checksum with the Redump, No-Intro, JARchive or GOG databases. A console copy missing from these databases may be accepted; it is then shown as not certified.
+
+A PC game missing from these databases is recognised by the files that all its editions share: maps, music, textures, scenery. Accio then says whether it is authenticated, when all these files are original, or modified. The languages are read from the disc itself: Spanish, Italian, Portuguese, English, French or German, depending on the edition.
 
 ## Mods and texture packs
 
@@ -150,7 +152,7 @@ If it is identical, one of three things may happen.
 
 ## Known limits
 
-- All versions of the console games, whatever their region, should normally be supported. Some re-releases of the PC games, however, may not be recognised by the launcher.
+- All versions of the console games, whatever their region, should normally be supported. PC games missing from the reference databases are recognised by their contents, and the launcher reads their languages from the disc.
 - The DVD section is certified for the original French editions of the bonus DVDs, but not for their other localisations.
 - Links to the old websites are disabled. The demos of the video games of the time do not run: these games are available in full in the collection.
 - For Harry Potter and the Chamber of Secrets on Windows, MetallicaFan212's 64-bit version and all the mods associated with it are unfortunately not supported yet: the will is there, but the absence of its source code makes the task technically complicated.

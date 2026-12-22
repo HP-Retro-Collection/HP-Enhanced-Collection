@@ -31,7 +31,7 @@ Das sind Richtwerte, keine Hürden: Der Launcher sperrt nichts. Sie stammen aus 
 
 Ihr PC hat kein Laufwerk? Ein anderer Computer im selben lokalen Netzwerk kann die Disc für ihn lesen: Accio legt auf Ihrem Desktop ein kleines Programm ab, das Sie dorthin kopieren. Es liest nur.
 
-Alle Versionen der Konsolenspiele sollten unabhängig von ihrer Region unterstützt werden. Einige Neuauflagen der PC-Spiele werden vom Launcher dagegen möglicherweise nicht erkannt.
+Alle Versionen der Konsolenspiele sollten unabhängig von ihrer Region unterstützt werden. PC-Spiele, die in den Referenzdatenbanken fehlen, werden an ihrem Inhalt erkannt, und der Launcher liest ihre Sprachen von der Disc.
 
 Der DVD-Bereich ist für die französischen Originalausgaben der Bonus-DVDs zertifiziert, nicht aber für ihre anderen Lokalisierungen.
 
