@@ -3,7 +3,7 @@
 <h1 align="center">HP Enhanced Collection</h1>
 <p align="center"><b>Una raccolta non ufficiale di tutti i giochi di Harry Potter, su ogni piattaforma</b></p>
 
-<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <b>Italiano</b> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a></p>
+<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <b>Italiano</b> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.nl.md">Nederlands</a> · <a href="README.da.md">Dansk</a></p>
 
 **Installi, colleghi, giochi.** Un unico programma Windows ordina, verifica e avvia tutti i videogiochi della saga che possiede: **14 piattaforme**, **fino a 85 titoli**, dal 2001 al 2013, in alta definizione, **in otto lingue** e senza nulla da configurare.
 
@@ -164,7 +164,7 @@ Troverà quindi il codice completo dei programmi liberi che abbiamo modificato (
 >
 > Tutto questo ci aiuterà a trovarne l'origine in modo più efficace, per poi pubblicare una correzione. **Grazie!**
 
-Un modulo la guida, in sei lingue a scelta. Non alleghi mai giochi né BIOS e verifichi che le schermate non mostrino né il suo nome né le sue cartelle personali.
+Un modulo la guida, in otto lingue a scelta. Non alleghi mai giochi né BIOS e verifichi che le schermate non mostrino né il suo nome né le sue cartelle personali.
 
 Per una domanda, un'idea o semplicemente per scambiare due parole, usi piuttosto lo [spazio di discussione](../../discussions): tutte le lingue sono benvenute.
 

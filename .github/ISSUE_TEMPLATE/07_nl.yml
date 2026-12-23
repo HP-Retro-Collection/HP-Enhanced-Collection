@@ -1,0 +1,99 @@
+name: "Nederlands — Een probleem melden"
+description: "Een spel of de launcher gedraagt zich niet zoals verwacht"
+labels: ["nl"]
+body:
+  - type: markdown
+    attributes:
+      value: "Bedankt voor uw hulp! Beschrijf slechts één probleem per melding."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Module die niet werkte"
+      options:
+        - "— Maak een keuze —"
+        - "Accio (installatie van een spel, een mod of een pack)"
+        - "Depulso (verwijderen)"
+        - "Dvd-agent (schijf gelezen door een andere pc)"
+        - "Een bepaald spel"
+        - "Een bepaald platform"
+        - "Controllers en accessoires"
+        - "Installatie of eerste start van de launcher"
+        - "Iets anders"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Betrokken spel, als dat er is"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Platform"
+      options:
+        - "— Maak een keuze —"
+        - "De launcher zelf"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Versie van de launcher"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Windows-versie"
+      options:
+        - "— Maak een keuze —"
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "Uw pc: processor, grafische kaart, geheugen"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Gewijzigde instellingen in de launcher"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Wat er gebeurt"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "Wat u vlak daarvoor deed"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Schermafbeelding en eventuele foutmelding"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Voor het verzenden"
+      options:
+        - label: "Ik voeg geen spel, geen BIOS en geen link toe om er een te downloaden."
+          required: true
+        - label: "Ik heb mijn bericht en mijn schermafbeeldingen nagekeken: ze tonen noch mijn naam, noch mijn persoonlijke mappen."
+          required: true

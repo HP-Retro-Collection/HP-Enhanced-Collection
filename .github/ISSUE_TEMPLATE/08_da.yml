@@ -1,0 +1,99 @@
+name: "Dansk — Meld et problem"
+description: "Et spil eller launcheren opfører sig ikke som forventet"
+labels: ["da"]
+body:
+  - type: markdown
+    attributes:
+      value: "Tak for hjælpen! Beskriv kun ét problem pr. melding."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Modul, der ikke virkede"
+      options:
+        - "— Vælg —"
+        - "Accio (installation af et spil, en mod eller en pakke)"
+        - "Depulso (afinstallation)"
+        - "Dvd-agent (disk læst af en anden pc)"
+        - "Et bestemt spil"
+        - "En bestemt platform"
+        - "Controllere og tilbehør"
+        - "Installation eller første start af launcheren"
+        - "Andet"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Det berørte spil, hvis der er et"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Platform"
+      options:
+        - "— Vælg —"
+        - "Selve launcheren"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Launcherens version"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Windows-version"
+      options:
+        - "— Vælg —"
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "Din pc: processor, grafikkort, hukommelse"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Ændrede indstillinger i launcheren"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Hvad der sker"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "Hvad du gjorde lige inden"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Skærmbillede og eventuel fejlmeddelelse"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Før du sender"
+      options:
+        - label: "Jeg vedhæfter hverken spil, BIOS eller links til at hente dem."
+          required: true
+        - label: "Jeg har læst min besked og set mine skærmbilleder igennem: de viser hverken mit navn eller mine personlige mapper."
+          required: true

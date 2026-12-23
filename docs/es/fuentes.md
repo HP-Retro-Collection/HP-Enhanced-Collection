@@ -1,6 +1,6 @@
 # Fuentes de los programas modificados
 
-[Français](../../docs/fr/sources.md) · [English](../../docs/en/sources.md) · [Italiano](../../docs/it/sorgenti.md) · **Español** · [Deutsch](../../docs/de/quellcode.md) · [Português](../../docs/pt/fontes.md)
+[Français](../../docs/fr/sources.md) · [English](../../docs/en/sources.md) · [Italiano](../../docs/it/sorgenti.md) · **Español** · [Deutsch](../../docs/de/quellcode.md) · [Português](../../docs/pt/fontes.md) · [Nederlands](../../docs/nl/broncode.md) · [Dansk](../../docs/da/kildekode.md)
 
 [← HP Enhanced Collection](../../README.es.md)
 

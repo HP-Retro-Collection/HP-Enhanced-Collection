@@ -3,7 +3,7 @@
 <h1 align="center">HP Enhanced Collection</h1>
 <p align="center"><b>An unofficial collection of every Harry Potter game, across all platforms</b></p>
 
-<p align="center"><a href="README.md">Français</a> · <b>English</b> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a></p>
+<p align="center"><a href="README.md">Français</a> · <b>English</b> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.nl.md">Nederlands</a> · <a href="README.da.md">Dansk</a></p>
 
 **Install, plug in, play.** A single Windows program organises, verifies and launches every video game of the saga that you own: **14 platforms**, **up to 85 titles**, from 2001 to 2013, in high definition, **in eight languages** and with nothing to configure.
 
@@ -164,7 +164,7 @@ You will therefore find the complete code of the free programs we modified (Goos
 >
 > All of this will help us track down the cause more efficiently, so that we can then publish a fix. **Thank you!**
 
-A form guides you, in a choice of six languages. Never attach a game or a BIOS, and check that your screenshots show neither your name nor your personal folders.
+A form guides you, in a choice of eight languages. Never attach a game or a BIOS, and check that your screenshots show neither your name nor your personal folders.
 
 For a question, an idea or simply a chat, please use the [discussion area](../../discussions) instead: every language is welcome there.
 

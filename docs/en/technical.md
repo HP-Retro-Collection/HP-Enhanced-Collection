@@ -1,6 +1,6 @@
 # Technical documentation
 
-[Français](../../docs/fr/technique.md) · **English** · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md)
+[Français](../../docs/fr/technique.md) · **English** · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md) · [Nederlands](../../docs/nl/technisch.md) · [Dansk](../../docs/da/teknik.md)
 
 [← HP Enhanced Collection](../../README.en.md)
 
@@ -122,7 +122,7 @@ Shockwave and QuickTime are only used for the PC content of the bonus DVDs. They
 
 Accio identifies a game by its contents, never by its file name, then compares its checksum with the Redump, No-Intro, JARchive or GOG databases. A console copy missing from these databases may be accepted; it is then shown as not certified.
 
-A PC game missing from these databases is recognised by the files that all its editions share: maps, music, textures, scenery. Accio then says whether it is authenticated, when all these files are original, or modified. The languages are read from the disc itself: Spanish, Italian, Portuguese, English, French or German, depending on the edition. Languages the launcher does not speak (Polish, Swedish, Korean…) are read too: an edition that has no other language starts in its own.
+A PC game missing from these databases is recognised by the files that all its editions share: maps, music, textures, scenery. Accio then says whether it is authenticated, when all these files are original, or modified. The languages are read from the disc itself: Spanish, Italian, Portuguese, English, French, German, Dutch or Danish, depending on the edition. Languages the launcher does not speak (Polish, Swedish, Korean…) are read too: an edition that has no other language starts in its own.
 
 ## Mods and texture packs
 

@@ -21,3 +21,7 @@
 **Deutsch** — Jeder Ordner in `sources` behält die Lizenz des Originalprogramms; unsere Änderungen stehen unter derselben Lizenz, unsere eigenen Werkzeuge unter GPL v2 oder neuer. Die Texte dieses Repositorys dürfen mit Quellenangabe zitiert werden. Der Launcher ist kostenlos; sein Code wird vorerst nicht veröffentlicht.
 
 **Português** — Cada pasta de `sources` mantém a licença do programa original; as nossas alterações são publicadas sob essa mesma licença, e as nossas próprias ferramentas sob GPL v2 ou posterior. Os textos deste repositório podem ser citados indicando a sua origem. O launcher é gratuito; o seu código não é publicado por enquanto.
+
+**Nederlands** — Elke map in `sources` behoudt de licentie van het oorspronkelijke programma; onze wijzigingen worden onder diezelfde licentie gepubliceerd, en onze eigen hulpprogramma's onder GPL v2 of later. De teksten van deze repository mogen met bronvermelding worden geciteerd. De launcher is gratis; zijn code wordt voorlopig niet gepubliceerd.
+
+**Dansk** — Hver mappe i `sources` beholder det oprindelige programs licens; vores ændringer udgives under samme licens, og vores egne værktøjer under GPL v2 eller nyere. Teksterne i dette repository må citeres med kildeangivelse. Launcheren er gratis; dens kode udgives ikke indtil videre.

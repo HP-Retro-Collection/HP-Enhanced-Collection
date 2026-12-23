@@ -3,7 +3,7 @@
 <h1 align="center">HP Enhanced Collection</h1>
 <p align="center"><b>Une collection non-officielle de l'intégrale des jeux Harry Potter, tout support confondu</b></p>
 
-<p align="center"><b>Français</b> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a></p>
+<p align="center"><b>Français</b> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.nl.md">Nederlands</a> · <a href="README.da.md">Dansk</a></p>
 
 **Installez, branchez, jouez.** Un seul programme Windows range, vérifie et lance tous les jeux vidéo de la saga que vous possédez : **14 plates-formes**, **jusqu'à 85 titres**, de 2001 à 2013, en haute définition, **en huit langues** et sans rien à régler.
 
@@ -164,7 +164,7 @@ Vous trouverez donc le code complet des logiciels libres que nous avons modifié
 >
 > Tout cela nous aidera à en trouver plus efficacement l'origine, dans le but de publier un correctif ensuite. **Merci !**
 
-Un formulaire vous guide, en six langues au choix. Ne joignez jamais de jeu ni de BIOS, et vérifiez que vos captures ne montrent ni votre nom, ni vos dossiers personnels.
+Un formulaire vous guide, en huit langues au choix. Ne joignez jamais de jeu ni de BIOS, et vérifiez que vos captures ne montrent ni votre nom, ni vos dossiers personnels.
 
 Pour une question, une idée ou simplement l'envie d'échanger, préférez l'[espace de discussion](../../discussions) : toutes les langues y sont les bienvenues.
 

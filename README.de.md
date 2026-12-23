@@ -3,7 +3,7 @@
 <h1 align="center">HP Enhanced Collection</h1>
 <p align="center"><b>Eine inoffizielle Sammlung sämtlicher Harry-Potter-Spiele, für alle Plattformen</b></p>
 
-<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <b>Deutsch</b> · <a href="README.pt.md">Português</a></p>
+<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <b>Deutsch</b> · <a href="README.pt.md">Português</a> · <a href="README.nl.md">Nederlands</a> · <a href="README.da.md">Dansk</a></p>
 
 **Installieren, anschließen, spielen.** Ein einziges Windows-Programm ordnet, prüft und startet alle Videospiele der Saga, die Sie besitzen: **14 Plattformen**, **bis zu 85 Titel** von 2001 bis 2013, in hoher Auflösung, **in acht Sprachen** und ganz ohne Einrichtung.
 
@@ -164,7 +164,7 @@ Sie finden hier also den vollständigen Code der freien Programme, die wir geän
 >
 > All das hilft uns, die Ursache schneller zu finden und anschließend eine Korrektur zu veröffentlichen. **Vielen Dank!**
 
-Ein Formular führt Sie durch die Meldung, in sechs Sprachen zur Auswahl. Hängen Sie niemals Spiele oder BIOS-Dateien an und achten Sie darauf, dass Ihre Bildschirmfotos weder Ihren Namen noch Ihre persönlichen Ordner zeigen.
+Ein Formular führt Sie durch die Meldung, in acht Sprachen zur Auswahl. Hängen Sie niemals Spiele oder BIOS-Dateien an und achten Sie darauf, dass Ihre Bildschirmfotos weder Ihren Namen noch Ihre persönlichen Ordner zeigen.
 
 Für eine Frage, eine Idee oder einfach zum Austausch nutzen Sie bitte den [Diskussionsbereich](../../discussions): Dort ist jede Sprache willkommen.
 

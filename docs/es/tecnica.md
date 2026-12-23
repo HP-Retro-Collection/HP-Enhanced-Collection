@@ -1,6 +1,6 @@
 # Documentación técnica
 
-[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · **Español** · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md)
+[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · **Español** · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md) · [Nederlands](../../docs/nl/technisch.md) · [Dansk](../../docs/da/teknik.md)
 
 [← HP Enhanced Collection](../../README.es.md)
 
@@ -122,7 +122,7 @@ Shockwave y QuickTime solo sirven para el contenido para PC de los DVD de extras
 
 Accio identifica el juego por su contenido, nunca por el nombre del archivo, y después compara su huella con las bases Redump, No-Intro, JARchive o GOG. Una copia de consola ausente de estas bases puede aceptarse; en ese caso se indica como no certificada.
 
-Un juego de PC ausente de estas bases se reconoce por los archivos que todas sus ediciones tienen en común: mapas, músicas, texturas, decorados. Accio indica entonces si está autenticado, cuando todos esos archivos son los originales, o modificado. Los idiomas se leen en el propio disco: español, italiano, portugués, inglés, francés o alemán, según la edición. También se leen los que el launcher no habla (polaco, sueco, coreano…): una edición que no tiene otro se inicia en el suyo.
+Un juego de PC ausente de estas bases se reconoce por los archivos que todas sus ediciones tienen en común: mapas, músicas, texturas, decorados. Accio indica entonces si está autenticado, cuando todos esos archivos son los originales, o modificado. Los idiomas se leen en el propio disco: español, italiano, portugués, inglés, francés, alemán, neerlandés o danés, según la edición. También se leen los que el launcher no habla (polaco, sueco, coreano…): una edición que no tiene otro se inicia en el suyo.
 
 ## Mods y packs de texturas
 

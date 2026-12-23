@@ -1,6 +1,6 @@
 # Hardware necessario
 
-[Français](../../docs/fr/materiel.md) · [English](../../docs/en/hardware.md) · **Italiano** · [Español](../../docs/es/hardware.md) · [Deutsch](../../docs/de/hardware.md) · [Português](../../docs/pt/material.md)
+[Français](../../docs/fr/materiel.md) · [English](../../docs/en/hardware.md) · **Italiano** · [Español](../../docs/es/hardware.md) · [Deutsch](../../docs/de/hardware.md) · [Português](../../docs/pt/material.md) · [Nederlands](../../docs/nl/hardware.md) · [Dansk](../../docs/da/hardware.md)
 
 [← HP Enhanced Collection](../../README.it.md)
 
