@@ -59,11 +59,14 @@ Altri vantaggi sono permanenti: anti-aliasing 8×, fogliame e capelli levigati, 
 | Gioco | Difetto | Causa |
 |---|---|---|
 | Primo | Mrs Purr incastrata contro la libreria | Il suo salto superava il mobile solo di un soffio; appena lo mancava, continuava a camminarci contro all'infinito |
+| Primo | Gelatina o Cioccorana che, una volta raccolta, vola lontano invece che verso la parte alta dello schermo | All'arrivo, la distanza veniva divisa per un tempo rimanente quasi nullo |
+| Primo e secondo | Fiamme delle torce troppo veloci o immobili su uno schermo veloce | L'età delle fiamme, registrata nel livello, è così grande che il computer arrotondava il tempo trascorso tra due fotogrammi |
 | Secondo | Blocco Magico che non cade dal camino, nel livello di Goyle | Arrivato al bordo, il blocco urtava lo spigolo del pavimento su cui scivolava; il motore lo scambiava per un muro |
 | Secondo | Contatore dei segreti fermo a 3 su 4 nel livello che porta alla Camera | Due nicchie si aprono con Lumos, ma il segnalino di una era disattivato: non veniva mai contata |
 | Secondo | Mira impossibile dopo alcune sequenze filmate, perché la telecamera restava agganciata | Un'impostazione della telecamera lasciata attiva dalla sequenza; la mira partiva allora sempre dallo stesso punto |
 | Terzo | Contatore della biblioteca che mostra passaggi segreti inesistenti | Venivano contati quattro segnalini del parco, copiati insieme alla scenografia della sequenza iniziale |
 | Terzo | Contatore delle corse con l'ippogrifo mal posizionato su uno schermo panoramico | La sua altezza era calcolata in base alla larghezza dello schermo |
+| Terzo | Porte di Hogwarts che restano chiuse quando Harry si avvicina, soprattutto oltre i 100 fotogrammi al secondo | Il motore segnalava il contatto un po' troppo presto; il vero contatto, arrivato subito dopo, veniva rifiutato dalla porta |
 
 ## Giochi supportati in via sperimentale
 

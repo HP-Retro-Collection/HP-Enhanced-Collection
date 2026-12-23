@@ -59,11 +59,14 @@ Other gains are permanent: 8× anti-aliasing, smoothed foliage and hair, softene
 | Game | Defect | Cause |
 |---|---|---|
 | First | Mrs Norris stuck against the bookcase | Her jump cleared the furniture by only a hair; as soon as she missed it, she walked against it forever |
+| First | Bean or Chocolate Frog that flies off into the distance instead of to the top of the screen once picked up | On arrival, the distance was divided by a remaining time close to zero |
+| First and second | Torch flames too fast or frozen on a fast display | The age of the flames, stored in the level, is so large that the computer rounded the time elapsed between two frames |
 | Second | Magic Block that does not fall from the fireplace, in the Goyle level | At the edge, the block caught on the rim of the floor it was sliding on; the engine took it for a wall |
 | Second | Secrets counter stuck at 3 out of 4 in the level leading to the Chamber | Two alcoves open with Lumos, but the marker of one was disabled: it was never counted |
 | Second | Aiming impossible after certain cutscenes, as the camera stayed attached | A camera setting left active by the cutscene; aiming then always started from the same point |
 | Third | Library counter showing secret passages that do not exist | Four markers from the grounds, copied along with the scenery of the opening cutscene, were being counted |
 | Third | Hippogriff race counter misplaced on a widescreen display | Its height was calculated from the width of the screen |
+| Third | Hogwarts doors that stay closed when Harry approaches, mostly above 100 frames per second | The engine reported the contact slightly too early; the real contact, coming just after, was refused by the door |
 
 ## Games supported experimentally
 

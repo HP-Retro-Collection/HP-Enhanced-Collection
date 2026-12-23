@@ -59,11 +59,14 @@ Otras ventajas son permanentes: antialiasing 8×, follaje y cabello suavizados, 
 | Juego | Defecto | Causa |
 |---|---|---|
 | Primero | La Señora Norris atascada contra la librería | Su salto superaba el mueble solo por un pelo; en cuanto fallaba, caminaba contra él sin fin |
+| Primero | Gragea o rana de chocolate que sale volando a lo lejos en lugar de volar hacia la parte superior de la pantalla al recogerla | Al llegar, la distancia se dividía por un tiempo restante casi nulo |
+| Primero y segundo | Llamas de las antorchas demasiado rápidas o inmóviles en una pantalla rápida | La edad de las llamas, guardada en el nivel, es tan grande que el ordenador redondeaba el tiempo transcurrido entre dos imágenes |
 | Segundo | Bloque Mágico que no cae de la chimenea, en el nivel de Goyle | Al llegar al borde, el bloque chocaba con la arista del suelo por el que se deslizaba; el motor la tomaba por una pared |
 | Segundo | Contador de secretos parado en 3 de 4 en el nivel que lleva a la Cámara | Dos huecos se abren con Lumos, pero el marcador de uno estaba desactivado: nunca se contaba |
 | Segundo | Imposible apuntar tras ciertas escenas, porque la cámara seguía enganchada | Un ajuste de cámara que la escena dejaba activo; la puntería partía entonces siempre del mismo punto |
 | Tercero | Contador de la biblioteca que muestra pasadizos secretos inexistentes | Se contaban cuatro marcadores de los jardines, copiados junto con el decorado de la escena inicial |
 | Tercero | Contador de las carreras de hipogrifo mal situado en una pantalla panorámica | Su altura se calculaba a partir de la anchura de la pantalla |
+| Tercero | Puertas de Hogwarts que se quedan cerradas cuando Harry se acerca, sobre todo por encima de 100 imágenes por segundo | El motor anunciaba el contacto un poco antes de tiempo; el contacto real, que llegaba justo después, era rechazado por la puerta |
 
 ## Juegos compatibles de forma experimental
 

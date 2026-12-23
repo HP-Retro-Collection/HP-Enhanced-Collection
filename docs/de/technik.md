@@ -59,11 +59,14 @@ Weitere Verbesserungen sind dauerhaft aktiv: 8-fache Kantenglättung, geglättet
 | Spiel | Fehler | Ursache |
 |---|---|---|
 | Erstes | Mrs Norris hängt am Bücherregal fest | Ihr Sprung reichte nur um Haaresbreite über das Möbelstück; verfehlte sie ihn, lief sie endlos dagegen |
+| Erstes | Bohne oder Schokofrosch fliegt nach dem Aufsammeln in die Ferne statt zum oberen Bildschirmrand | Bei der Ankunft wurde die Entfernung durch eine Restzeit von fast null geteilt |
+| Erstes und zweites | Zu schnelle oder stehende Fackelflammen auf einem schnellen Bildschirm | Das im Level gespeicherte Alter der Flammen ist so groß, dass der Computer die zwischen zwei Bildern vergangene Zeit rundete |
 | Zweites | Zauberblock, der im Goyle-Level nicht aus dem Kamin fällt | Am Rand blieb der Block an der Kante des Bodens hängen, über den er glitt; die Engine hielt sie für eine Wand |
 | Zweites | Geheimnis-Zähler, der im Level zur Kammer bei 3 von 4 stehen bleibt | Zwei Nischen öffnen sich mit Lumos, doch die Markierung der einen war abgeschaltet: Sie wurde nie gezählt |
 | Zweites | Zielen nach bestimmten Zwischensequenzen unmöglich, weil die Kamera hängen blieb | Eine Kameraeinstellung, die die Zwischensequenz aktiv ließ; das Zielen ging dann stets vom selben Punkt aus |
 | Drittes | Zähler der Bibliothek, der nicht vorhandene Geheimgänge anzeigt | Vier Markierungen vom Schlossgelände, mit der Kulisse der Eröffnungssequenz kopiert, wurden mitgezählt |
 | Drittes | Zähler der Hippogreif-Rennen, der auf einem Breitbildschirm falsch sitzt | Seine Höhe wurde aus der Breite des Bildschirms berechnet |
+| Drittes | Türen in Hogwarts bleiben geschlossen, wenn Harry näher kommt, vor allem bei mehr als 100 Bildern pro Sekunde | Die Engine meldete die Berührung etwas zu früh; die echte Berührung kurz danach wurde von der Tür abgewiesen |
 
 ## Experimentell unterstützte Spiele
 

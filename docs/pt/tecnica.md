@@ -59,11 +59,14 @@ Outros ganhos são permanentes: antisserrilhamento 8×, folhagem e cabelos suavi
 | Jogo | Defeito | Causa |
 |---|---|---|
 | Primeiro | Mrs. Norris presa contra a estante | O salto passava o móvel apenas por um triz; assim que falhava, caminhava contra ele sem parar |
+| Primeiro | Feijão ou sapo de chocolate que, depois de apanhado, voa para longe em vez de voar para o topo do ecrã | À chegada, a distância era dividida por um tempo restante quase nulo |
+| Primeiro e segundo | Chamas dos archotes demasiado rápidas ou imóveis num ecrã rápido | A idade das chamas, guardada no nível, é tão grande que o computador arredondava o tempo decorrido entre duas imagens |
 | Segundo | Bloco Mágico que não cai da lareira, no nível do Goyle | Ao chegar à beira, o bloco esbarrava na aresta do chão sobre o qual deslizava; o motor tomava-a por uma parede |
 | Segundo | Contador de segredos parado em 3 de 4 no nível que leva à Câmara | Duas alcovas abrem-se com Lumos, mas o marcador de uma estava desativado: nunca era contada |
 | Segundo | Mira impossível depois de certas cenas, porque a câmara continuava presa | Uma definição da câmara que a cena deixava ativa; a mira partia então sempre do mesmo ponto |
 | Terceiro | Contador da biblioteca que mostra passagens secretas inexistentes | Quatro marcadores dos jardins, copiados com o cenário da cena de abertura, eram contados |
 | Terceiro | Contador das corridas de hipogrifo mal colocado num ecrã panorâmico | A sua altura era calculada a partir da largura do ecrã |
+| Terceiro | Portas de Hogwarts que ficam fechadas quando o Harry se aproxima, sobretudo acima de 100 imagens por segundo | O motor anunciava o contacto um pouco cedo demais; o verdadeiro contacto, que vinha logo a seguir, era recusado pela porta |
 
 ## Jogos suportados a título experimental
 
