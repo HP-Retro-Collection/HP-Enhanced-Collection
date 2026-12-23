@@ -115,10 +115,11 @@ Shockwave e QuickTime servono solo ai contenuti per PC dei DVD bonus. Vengono es
 - **GameCube e Wii**: iso, gcm, rvz, wia, gcz, wbfs
 - **Cellulare**: jar
 - **Archivi**: zip, rar, 7z, anche in più volumi
+- **Giochi PC su più CD**: dia l'immagine o l'archivio di uno qualsiasi, gli altri vengono trovati nella stessa cartella
 
 Accio identifica il gioco dal contenuto, mai dal nome del file, poi ne confronta l'impronta con i database Redump, No-Intro, JARchive o GOG. Una copia per console assente da questi database può essere accettata; viene allora segnalata come non certificata.
 
-Un gioco PC assente da questi database viene riconosciuto dai file che tutte le sue edizioni hanno in comune: mappe, musiche, texture, scenari. Accio indica allora se è autenticato, quando tutti questi file sono originali, oppure modificato. Le lingue vengono lette dal disco stesso: spagnolo, italiano, portoghese, inglese, francese o tedesco, a seconda dell'edizione.
+Un gioco PC assente da questi database viene riconosciuto dai file che tutte le sue edizioni hanno in comune: mappe, musiche, texture, scenari. Accio indica allora se è autenticato, quando tutti questi file sono originali, oppure modificato. Le lingue vengono lette dal disco stesso: spagnolo, italiano, portoghese, inglese, francese o tedesco, a seconda dell'edizione. Vengono lette anche quelle che il launcher non parla (polacco, svedese, coreano…): un'edizione che non ne ha altre si avvia nella propria.
 
 ## Mod e pacchetti di texture
 
