@@ -5,17 +5,17 @@
 
 <p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <b>Italiano</b> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a></p>
 
-**Installi, colleghi, giochi.** Un unico programma Windows ordina, verifica e avvia tutti i videogiochi della saga che possiede: **14 piattaforme**, **fino a 85 titoli**, dal 2001 al 2013, in alta definizione, **in sei lingue** e senza nulla da configurare.
+**Installi, colleghi, giochi.** Un unico programma Windows ordina, verifica e avvia tutti i videogiochi della saga che possiede: **14 piattaforme**, **fino a 85 titoli**, dal 2001 al 2013, in alta definizione, **in otto lingue** e senza nulla da configurare.
 
 > **Questo progetto non contiene alcun gioco, alcun BIOS e alcun disco.** Fa rivivere la collezione che già possiede. È gratuito, realizzato da appassionati e senza legami con i titolari dei diritti.
 
 ![L'interfaccia del launcher](images/interface_it.jpg)
 
-## Interamente in sei lingue
+## Interamente in otto lingue
 
-**Francese, inglese, italiano, spagnolo, tedesco e portoghese.** L'interfaccia, le procedure guidate, le schede, i messaggi di errore e i riconoscimenti sono tradotti. Il launcher si apre direttamente nella lingua del suo Windows e i giochi seguono: ciascuno si avvia nella sua lingua quando la propone.
+**Francese, inglese, italiano, spagnolo, tedesco, portoghese, olandese e danese.** L'interfaccia, le procedure guidate, le schede, i messaggi di errore e i riconoscimenti sono tradotti. Il launcher si apre direttamente nella lingua del suo Windows e i giochi seguono: ciascuno si avvia nella sua lingua quando la propone.
 
-![Interamente in sei lingue](images/langue_it.jpg)
+![Interamente in otto lingue](images/langue_it.jpg)
 
 ## Installi, colleghi, giochi
 
@@ -164,7 +164,7 @@ Troverà quindi il codice completo dei programmi liberi che abbiamo modificato (
 >
 > Tutto questo ci aiuterà a trovarne l'origine in modo più efficace, per poi pubblicare una correzione. **Grazie!**
 
-Un modulo la guida, nella lingua che preferisce fra le sei. Non alleghi mai giochi né BIOS e verifichi che le schermate non mostrino né il suo nome né le sue cartelle personali.
+Un modulo la guida, in sei lingue a scelta. Non alleghi mai giochi né BIOS e verifichi che le schermate non mostrino né il suo nome né le sue cartelle personali.
 
 Per una domanda, un'idea o semplicemente per scambiare due parole, usi piuttosto lo [spazio di discussione](../../discussions): tutte le lingue sono benvenute.
 

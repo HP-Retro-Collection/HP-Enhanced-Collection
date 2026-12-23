@@ -5,17 +5,17 @@
 
 <p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <b>Português</b></p>
 
-**Instale, ligue, jogue.** Um único programa Windows arruma, verifica e inicia todos os videojogos da saga que possui: **14 plataformas**, **até 85 títulos**, de 2001 a 2013, em alta definição, **em seis línguas** e sem nada para configurar.
+**Instale, ligue, jogue.** Um único programa Windows arruma, verifica e inicia todos os videojogos da saga que possui: **14 plataformas**, **até 85 títulos**, de 2001 a 2013, em alta definição, **em oito línguas** e sem nada para configurar.
 
 > **Este projeto não contém nenhum jogo, nenhuma BIOS nem nenhum disco.** Dá nova vida à coleção que já possui. É gratuito, feito por fãs e sem ligação aos detentores dos direitos.
 
 ![A interface do launcher](images/interface_pt.jpg)
 
-## Inteiramente em seis línguas
+## Inteiramente em oito línguas
 
-**Francês, inglês, italiano, espanhol, alemão e português.** A interface, os assistentes, as fichas, as mensagens de erro e os créditos estão traduzidos. O launcher abre diretamente na língua do seu Windows e os jogos acompanham: cada um arranca na sua língua quando a oferece.
+**Francês, inglês, italiano, espanhol, alemão, português, neerlandês e dinamarquês.** A interface, os assistentes, as fichas, as mensagens de erro e os créditos estão traduzidos. O launcher abre diretamente na língua do seu Windows e os jogos acompanham: cada um arranca na sua língua quando a oferece.
 
-![Inteiramente em seis línguas](images/langue_pt.jpg)
+![Inteiramente em oito línguas](images/langue_pt.jpg)
 
 ## Instale, ligue, jogue
 
@@ -164,7 +164,7 @@ Encontrará, portanto, o código completo dos programas livres que modificámos 
 >
 > Tudo isto nos ajudará a encontrar a origem de forma mais eficaz, para depois publicarmos uma correção. **Obrigado!**
 
-Um formulário orienta-o, na língua da sua escolha entre as seis. Nunca anexe jogos nem BIOS, e verifique se as suas capturas não mostram o seu nome nem as suas pastas pessoais.
+Um formulário orienta-o, em seis línguas à escolha. Nunca anexe jogos nem BIOS, e verifique se as suas capturas não mostram o seu nome nem as suas pastas pessoais.
 
 Para uma pergunta, uma ideia ou simplesmente para conversar, prefira o [espaço de discussão](../../discussions): todas as línguas são bem-vindas.
 

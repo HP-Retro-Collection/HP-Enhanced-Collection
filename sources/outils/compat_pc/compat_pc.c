@@ -495,6 +495,14 @@ static HANDLE WINAPI d_CreateFileW(LPCWSTR n, DWORD a, DWORD p, LPSECURITY_ATTRI
     wchar_t tc[MAX_PATH * 2]; HANDLE h = v_CreateFileW(cd_cheminW(n, tc), a, p, s, c, f, t);
     ecrire("CreateFileW(\"%S\") = %s (%lu)", n ? n : L"", h == INVALID_HANDLE_VALUE ? "ÉCHEC" : "ok", h == INVALID_HANDLE_VALUE ? GetLastError() : 0); return h; }
 
+/* RÉGLAGES DE WINDOWS (2026-12-23) : LEGO Creator 1 confond « lire » et « changer » le lissage des polices (0x4B au lieu de 0x4A) : il le coupe
+   puis le rallume au démarrage, et le coupe POUR DE BON en se fermant, dans le profil de l'utilisateur (0x60CBD7). Demande non transmise, réussite
+   annoncée au jeu ; tous les autres réglages passent tels quels. */
+static BOOL (WINAPI *v_SystemParametersInfoA)(UINT, UINT, PVOID, UINT);
+static BOOL WINAPI d_SystemParametersInfoA(UINT a, UINT n, PVOID p, UINT f) {
+    if (a == SPI_SETFONTSMOOTHING) { ecrire("lissage des polices de Windows : demande %u non transmise", n); return TRUE; }
+    return v_SystemParametersInfoA(a, n, p, f); }
+
 /* remplace, dans la table d'import d'un module, l'adresse d'une fonction importée de la DLL dll_cible */
 static const char *dll_cible = "ADVAPI32.dll";
 static void detourner(HMODULE m, const char *fonction, void *nouveau, void **ancien) {
@@ -608,6 +616,7 @@ BOOL WINAPI DllMain(HINSTANCE i, DWORD r, LPVOID x) {
       v_GetUserDefaultUILanguage = (void *)GetProcAddress(k32, "GetUserDefaultUILanguage");
       GetEnvironmentVariableA("HPEC_LANGID", l, sizeof l); g_langid = (LANGID)atoi(l); }
     v_CoGetClassObject = (void *)GetProcAddress(GetModuleHandleA("ole32.dll"), "CoGetClassObject");
+    v_SystemParametersInfoA = (void *)GetProcAddress(GetModuleHandleA("user32.dll"), "SystemParametersInfoA");
     { char *b; GetModuleFileNameA(NULL, g_dossier_jeu, MAX_PATH); b = strrchr(g_dossier_jeu, '\\'); if (b) b[1] = 0; }
     lire_dossiers();
     for (int k = 0; k < 4; k++) { HMODULE mo = k ? GetModuleHandleA(modules[k]) : prog; if (mo) appliquer(mo); }
@@ -651,6 +660,7 @@ static void appliquer(HMODULE mo) {
             detourner(mo, "GetSystemDefaultLangID", d_GetSystemDefaultLangID, (void **)&v_GetSystemDefaultLangID);
             detourner(mo, "GetUserDefaultUILanguage", d_GetUserDefaultUILanguage, (void **)&v_GetUserDefaultUILanguage);
         }
+        dll_cible = "USER32.dll"; detourner(mo, "SystemParametersInfoA", d_SystemParametersInfoA, (void **)&v_SystemParametersInfoA);
         dll_cible = "ole32.dll"; detourner(mo, "CoGetClassObject", d_CoGetClassObject, (void **)&v_CoGetClassObject);
         if (g_dossierW[0][0]) {                             /* sauvegardes du jeu dans la collection (voir lire_dossiers) */
             dll_cible = "SHELL32.dll";

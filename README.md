@@ -5,17 +5,17 @@
 
 <p align="center"><b>Français</b> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a></p>
 
-**Installez, branchez, jouez.** Un seul programme Windows range, vérifie et lance tous les jeux vidéo de la saga que vous possédez : **14 plates-formes**, **jusqu'à 85 titres**, de 2001 à 2013, en haute définition, **en six langues** et sans rien à régler.
+**Installez, branchez, jouez.** Un seul programme Windows range, vérifie et lance tous les jeux vidéo de la saga que vous possédez : **14 plates-formes**, **jusqu'à 85 titres**, de 2001 à 2013, en haute définition, **en huit langues** et sans rien à régler.
 
 > **Ce projet ne contient aucun jeu, aucun BIOS et aucun disque.** Il fait vivre la collection que vous possédez déjà. Il est gratuit, réalisé par des fans, et sans lien avec les ayants droit.
 
 ![L'interface du launcher](images/interface_fr.jpg)
 
-## Entièrement en six langues
+## Entièrement en huit langues
 
-**Français, anglais, italien, espagnol, allemand et portugais.** L'interface, les assistants, les fiches, les messages d'erreur et les crédits sont traduits. Le launcher s'ouvre directement dans la langue de votre Windows, et les jeux suivent : chacun démarre dans votre langue quand il la propose.
+**Français, anglais, italien, espagnol, allemand, portugais, néerlandais et danois.** L'interface, les assistants, les fiches, les messages d'erreur et les crédits sont traduits. Le launcher s'ouvre directement dans la langue de votre Windows, et les jeux suivent : chacun démarre dans votre langue quand il la propose.
 
-![Entièrement en six langues](images/langue_fr.jpg)
+![Entièrement en huit langues](images/langue_fr.jpg)
 
 ## Installez, branchez, jouez
 
@@ -164,7 +164,7 @@ Vous trouverez donc le code complet des logiciels libres que nous avons modifié
 >
 > Tout cela nous aidera à en trouver plus efficacement l'origine, dans le but de publier un correctif ensuite. **Merci !**
 
-Un formulaire vous guide, dans la langue de votre choix parmi les six. Ne joignez jamais de jeu ni de BIOS, et vérifiez que vos captures ne montrent ni votre nom, ni vos dossiers personnels.
+Un formulaire vous guide, en six langues au choix. Ne joignez jamais de jeu ni de BIOS, et vérifiez que vos captures ne montrent ni votre nom, ni vos dossiers personnels.
 
 Pour une question, une idée ou simplement l'envie d'échanger, préférez l'[espace de discussion](../../discussions) : toutes les langues y sont les bienvenues.
 

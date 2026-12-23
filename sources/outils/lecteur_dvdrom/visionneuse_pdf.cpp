@@ -33,7 +33,7 @@ typedef void (*Journal)(const wchar_t *);
 static Journal g_j = nullptr;
 static void jl(const wchar_t *f, ...) { if (!g_j) return; wchar_t b[2048]; va_list a; va_start(a, f); _vsnwprintf_s(b, 2048, _TRUNCATE, f, a); va_end(a); g_j(b); }
 
-// TEXTES DE LA VISIONNEUSE dans la langue du LAUNCHER (six langues, HPEC 2026-12-01) : --langue-launcher= du lecteur
+// TEXTES DE LA VISIONNEUSE dans la langue du LAUNCHER (2026-12-01) : --langue-launcher= du lecteur
 static std::wstring g_lv = L"fr";
 void visionneuse_langue(const wchar_t *l) { if (l && *l) g_lv = l; }
 enum { T_IMPRIMER, T_FERMER, T_PREPARATION, T_PAGE, T_PAGES, T_ILLISIBLE, T_ENREGISTRE, T_IMPOSSIBLE, T_TITRE };
@@ -49,10 +49,14 @@ static const wchar_t *TXT[][9] = {
     /* de */ { L"Drucken", L"Schließen", L"Dokument wird vorbereitet…", L"%d Seite", L"%d Seiten", L"Dokument unlesbar",
                L"Auf dem Desktop gespeichert: %s", L"Speichern auf dem Desktop nicht möglich", L"Zum Ausdrucken — " },
     /* pt */ { L"Imprimir", L"Fechar", L"A preparar o documento…", L"%d página", L"%d páginas", L"Documento ilegível",
-               L"Guardado no Ambiente de trabalho: %s", L"Não foi possível guardar no Ambiente de trabalho", L"Para imprimir — " } };
+               L"Guardado no Ambiente de trabalho: %s", L"Não foi possível guardar no Ambiente de trabalho", L"Para imprimir — " },
+    /* nl */ { L"Afdrukken", L"Sluiten", L"Document wordt voorbereid…", L"%d pagina", L"%d pagina's", L"Document onleesbaar",
+               L"Opgeslagen op het bureaublad: %s", L"Opslaan op het bureaublad niet mogelijk", L"Om af te drukken — " },
+    /* da */ { L"Udskriv", L"Luk", L"Klargør dokumentet…", L"%d side", L"%d sider", L"Dokumentet kan ikke læses",
+               L"Gemt på skrivebordet: %s", L"Kunne ikke gemme på skrivebordet", L"Til udskrivning — " } };
 static const wchar_t *tx(int k) {
-    static const wchar_t *L_[] = { L"fr", L"en", L"it", L"es", L"de", L"pt" };
-    for (int i = 0; i < 6; i++) if (g_lv == L_[i]) return TXT[i][k];
+    static const wchar_t *L_[] = { L"fr", L"en", L"it", L"es", L"de", L"pt", L"nl", L"da" };
+    for (int i = 0; i < 8; i++) if (g_lv == L_[i]) return TXT[i][k];
     return TXT[1][k];                                            // autre langue : l'anglais (repli du launcher)
 }
 struct Page { HBITMAP bmp = 0; int w = 0, h = 0; };

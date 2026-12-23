@@ -5,17 +5,17 @@
 
 <p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <b>Español</b> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a></p>
 
-**Instale, conecte, juegue.** Un único programa de Windows ordena, comprueba e inicia todos los videojuegos de la saga que usted posee: **14 plataformas**, **hasta 85 títulos**, de 2001 a 2013, en alta definición, **en seis idiomas** y sin nada que configurar.
+**Instale, conecte, juegue.** Un único programa de Windows ordena, comprueba e inicia todos los videojuegos de la saga que usted posee: **14 plataformas**, **hasta 85 títulos**, de 2001 a 2013, en alta definición, **en ocho idiomas** y sin nada que configurar.
 
 > **Este proyecto no contiene ningún juego, ninguna BIOS ni ningún disco.** Da nueva vida a la colección que ya posee. Es gratuito, está hecho por fans y no tiene relación con los titulares de los derechos.
 
 ![La interfaz del launcher](images/interface_es.jpg)
 
-## Íntegramente en seis idiomas
+## Íntegramente en ocho idiomas
 
-**Francés, inglés, italiano, español, alemán y portugués.** La interfaz, los asistentes, las fichas, los mensajes de error y los créditos están traducidos. El launcher se abre directamente en el idioma de su Windows y los juegos acompañan: cada uno se inicia en su idioma cuando lo ofrece.
+**Francés, inglés, italiano, español, alemán, portugués, neerlandés y danés.** La interfaz, los asistentes, las fichas, los mensajes de error y los créditos están traducidos. El launcher se abre directamente en el idioma de su Windows y los juegos acompañan: cada uno se inicia en su idioma cuando lo ofrece.
 
-![Íntegramente en seis idiomas](images/langue_es.jpg)
+![Íntegramente en ocho idiomas](images/langue_es.jpg)
 
 ## Instale, conecte, juegue
 
@@ -164,7 +164,7 @@ Encontrará, por tanto, el código completo de los programas libres que hemos mo
 >
 > Todo ello nos ayudará a encontrar el origen con mayor eficacia, para publicar después una corrección. **¡Gracias!**
 
-Un formulario le guía, en el idioma que prefiera de los seis. No adjunte nunca juegos ni BIOS, y compruebe que sus capturas no muestran ni su nombre ni sus carpetas personales.
+Un formulario le guía, en seis idiomas a elegir. No adjunte nunca juegos ni BIOS, y compruebe que sus capturas no muestran ni su nombre ni sus carpetas personales.
 
 Para una pregunta, una idea o simplemente para charlar, utilice mejor el [espacio de debate](../../discussions): todos los idiomas son bienvenidos.
 

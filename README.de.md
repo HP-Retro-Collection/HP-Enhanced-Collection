@@ -5,17 +5,17 @@
 
 <p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <b>Deutsch</b> · <a href="README.pt.md">Português</a></p>
 
-**Installieren, anschließen, spielen.** Ein einziges Windows-Programm ordnet, prüft und startet alle Videospiele der Saga, die Sie besitzen: **14 Plattformen**, **bis zu 85 Titel** von 2001 bis 2013, in hoher Auflösung, **in sechs Sprachen** und ganz ohne Einrichtung.
+**Installieren, anschließen, spielen.** Ein einziges Windows-Programm ordnet, prüft und startet alle Videospiele der Saga, die Sie besitzen: **14 Plattformen**, **bis zu 85 Titel** von 2001 bis 2013, in hoher Auflösung, **in acht Sprachen** und ganz ohne Einrichtung.
 
 > **Dieses Projekt enthält keine Spiele, kein BIOS und keine Discs.** Es erweckt die Sammlung, die Sie bereits besitzen, zu neuem Leben. Es ist kostenlos, von Fans gemacht und steht in keiner Verbindung zu den Rechteinhabern.
 
 ![Die Oberfläche des Launchers](images/interface_de.jpg)
 
-## Vollständig in sechs Sprachen
+## Vollständig in acht Sprachen
 
-**Französisch, Englisch, Italienisch, Spanisch, Deutsch und Portugiesisch.** Oberfläche, Assistenten, Spielinfos, Fehlermeldungen und Credits sind übersetzt. Der Launcher öffnet sich direkt in der Sprache Ihres Windows, und die Spiele ziehen mit: Jedes startet in Ihrer Sprache, sofern es sie anbietet.
+**Französisch, Englisch, Italienisch, Spanisch, Deutsch, Portugiesisch, Niederländisch und Dänisch.** Oberfläche, Assistenten, Spielinfos, Fehlermeldungen und Credits sind übersetzt. Der Launcher öffnet sich direkt in der Sprache Ihres Windows, und die Spiele ziehen mit: Jedes startet in Ihrer Sprache, sofern es sie anbietet.
 
-![Vollständig in sechs Sprachen](images/langue_de.jpg)
+![Vollständig in acht Sprachen](images/langue_de.jpg)
 
 ## Installieren, anschließen, spielen
 
@@ -164,7 +164,7 @@ Sie finden hier also den vollständigen Code der freien Programme, die wir geän
 >
 > All das hilft uns, die Ursache schneller zu finden und anschließend eine Korrektur zu veröffentlichen. **Vielen Dank!**
 
-Ein Formular führt Sie durch die Meldung, in einer der sechs Sprachen Ihrer Wahl. Hängen Sie niemals Spiele oder BIOS-Dateien an und achten Sie darauf, dass Ihre Bildschirmfotos weder Ihren Namen noch Ihre persönlichen Ordner zeigen.
+Ein Formular führt Sie durch die Meldung, in sechs Sprachen zur Auswahl. Hängen Sie niemals Spiele oder BIOS-Dateien an und achten Sie darauf, dass Ihre Bildschirmfotos weder Ihren Namen noch Ihre persönlichen Ordner zeigen.
 
 Für eine Frage, eine Idee oder einfach zum Austausch nutzen Sie bitte den [Diskussionsbereich](../../discussions): Dort ist jede Sprache willkommen.
 

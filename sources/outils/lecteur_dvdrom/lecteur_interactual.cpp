@@ -1493,7 +1493,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     // commande vocale : grammaires du disque (cache propre à chaque disque), langue des pages
     g_voix.disque = g_disque; g_voix.fenetre = g_fenetre;
     // --langue : langue du launcher → grammaires de la commande vocale ET langue que voient les pages (langue_imposee)
-    for (int i = 1; i < argc; i++) if (!wcsncmp(argv[i], L"--langue-launcher=", 18)) visionneuse_langue(argv[i] + 18);   // 6 langues
+    for (int i = 1; i < argc; i++) if (!wcsncmp(argv[i], L"--langue-launcher=", 18)) visionneuse_langue(argv[i] + 18);   // langue du launcher
     for (int i = 3; i < argc; i++) if (!wcsncmp(argv[i], L"--langue=", 9)) { g_voix.langue = argv[i] + 9; g_locale = locale_de(g_voix.langue); }
     g_voix.cache = ici + L"voix_cache\\" + std::to_wstring(std::hash<std::wstring>()(minus(g_disque))) + L"\\";
     HRESULT hr = v_CoCreateInstance(CLSID_WebBrowser, 0, CLSCTX_INPROC_SERVER, IID_IOleObject, (void **)&g_hote.obj);

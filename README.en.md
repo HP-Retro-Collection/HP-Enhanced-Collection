@@ -5,17 +5,17 @@
 
 <p align="center"><a href="README.md">Français</a> · <b>English</b> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a></p>
 
-**Install, plug in, play.** A single Windows program organises, verifies and launches every video game of the saga that you own: **14 platforms**, **up to 85 titles**, from 2001 to 2013, in high definition, **in six languages** and with nothing to configure.
+**Install, plug in, play.** A single Windows program organises, verifies and launches every video game of the saga that you own: **14 platforms**, **up to 85 titles**, from 2001 to 2013, in high definition, **in eight languages** and with nothing to configure.
 
 > **This project contains no games, no BIOS and no discs.** It brings the collection you already own back to life. It is free, made by fans, and not affiliated with the rights holders.
 
 ![The launcher's interface](images/interface_en.jpg)
 
-## Entirely in six languages
+## Entirely in eight languages
 
-**French, English, Italian, Spanish, German and Portuguese.** The interface, the wizards, the game details, the error messages and the credits are all translated. The launcher opens directly in your Windows language, and the games follow: each one starts in your language whenever it offers it.
+**French, English, Italian, Spanish, German, Portuguese, Dutch and Danish.** The interface, the wizards, the game details, the error messages and the credits are all translated. The launcher opens directly in your Windows language, and the games follow: each one starts in your language whenever it offers it.
 
-![Entirely in six languages](images/langue_en.jpg)
+![Entirely in eight languages](images/langue_en.jpg)
 
 ## Install, plug in, play
 
@@ -164,7 +164,7 @@ You will therefore find the complete code of the free programs we modified (Goos
 >
 > All of this will help us track down the cause more efficiently, so that we can then publish a fix. **Thank you!**
 
-A form guides you, in whichever of the six languages you prefer. Never attach a game or a BIOS, and check that your screenshots show neither your name nor your personal folders.
+A form guides you, in a choice of six languages. Never attach a game or a BIOS, and check that your screenshots show neither your name nor your personal folders.
 
 For a question, an idea or simply a chat, please use the [discussion area](../../discussions) instead: every language is welcome there.
 
