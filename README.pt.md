@@ -3,19 +3,19 @@
 <h1 align="center">HP Enhanced Collection</h1>
 <p align="center"><b>Uma coleção não oficial de todos os jogos Harry Potter, em todas as plataformas</b></p>
 
-<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <b>Português</b> · <a href="README.nl.md">Nederlands</a> · <a href="README.da.md">Dansk</a></p>
+<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <b>Português</b> · <a href="README.nl.md">Nederlands</a> · <a href="README.da.md">Dansk</a> · <a href="README.sv.md">Svenska</a> · <a href="README.pl.md">Polski</a></p>
 
-**Instale, ligue, jogue.** Um único programa Windows arruma, verifica e inicia todos os videojogos da saga que possui: **14 plataformas**, **até 85 títulos**, de 2001 a 2013, em alta definição, **em oito línguas** e sem nada para configurar.
+**Instale, ligue, jogue.** Um único programa Windows arruma, verifica e inicia todos os videojogos da saga que possui: **14 plataformas**, **até 85 títulos**, de 2001 a 2013, em alta definição, **em dez línguas** e sem nada para configurar.
 
 > **Este projeto não contém nenhum jogo, nenhuma BIOS nem nenhum disco.** Dá nova vida à coleção que já possui. É gratuito, feito por fãs e sem ligação aos detentores dos direitos.
 
 ![A interface do launcher](images/interface_pt.jpg)
 
-## Inteiramente em oito línguas
+## Inteiramente em dez línguas
 
-**Francês, inglês, italiano, espanhol, alemão, português, neerlandês e dinamarquês.** A interface, os assistentes, as fichas, as mensagens de erro e os créditos estão traduzidos. O launcher abre diretamente na língua do seu Windows e os jogos acompanham: cada um arranca na sua língua quando a oferece.
+**Francês, inglês, italiano, espanhol, alemão, português, neerlandês, dinamarquês, sueco e polaco.** A interface, os assistentes, as fichas, as mensagens de erro e os créditos estão traduzidos. O launcher abre diretamente na língua do seu Windows e os jogos acompanham: cada um arranca na sua língua quando a oferece.
 
-![Inteiramente em oito línguas](images/langue_pt.jpg)
+![Inteiramente em dez línguas](images/langue_pt.jpg)
 
 ## Instale, ligue, jogue
 
@@ -164,7 +164,7 @@ Encontrará, portanto, o código completo dos programas livres que modificámos 
 >
 > Tudo isto nos ajudará a encontrar a origem de forma mais eficaz, para depois publicarmos uma correção. **Obrigado!**
 
-Um formulário orienta-o, em oito línguas à escolha. Nunca anexe jogos nem BIOS, e verifique se as suas capturas não mostram o seu nome nem as suas pastas pessoais.
+Um formulário orienta-o, em dez línguas à escolha. Nunca anexe jogos nem BIOS, e verifique se as suas capturas não mostram o seu nome nem as suas pastas pessoais.
 
 Para uma pergunta, uma ideia ou simplesmente para conversar, prefira o [espaço de discussão](../../discussions): todas as línguas são bem-vindas.
 

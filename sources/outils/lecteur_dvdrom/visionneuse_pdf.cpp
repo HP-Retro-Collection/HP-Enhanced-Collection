@@ -53,10 +53,14 @@ static const wchar_t *TXT[][9] = {
     /* nl */ { L"Afdrukken", L"Sluiten", L"Document wordt voorbereid…", L"%d pagina", L"%d pagina's", L"Document onleesbaar",
                L"Opgeslagen op het bureaublad: %s", L"Opslaan op het bureaublad niet mogelijk", L"Om af te drukken — " },
     /* da */ { L"Udskriv", L"Luk", L"Klargør dokumentet…", L"%d side", L"%d sider", L"Dokumentet kan ikke læses",
-               L"Gemt på skrivebordet: %s", L"Kunne ikke gemme på skrivebordet", L"Til udskrivning — " } };
+               L"Gemt på skrivebordet: %s", L"Kunne ikke gemme på skrivebordet", L"Til udskrivning — " },
+    /* sv */ { L"Skriv ut", L"Stäng", L"Förbereder dokumentet…", L"%d sida", L"%d sidor", L"Dokumentet kan inte läsas",
+               L"Sparat på skrivbordet: %s", L"Kunde inte spara på skrivbordet", L"För utskrift — " },
+    /* pl */ { L"Drukuj", L"Zamknij", L"Przygotowywanie dokumentu…", L"Strony: %d", L"Strony: %d", L"Nieczytelny dokument",
+               L"Zapisano na pulpicie: %s", L"Nie udało się zapisać na pulpicie", L"Do druku — " } };
 static const wchar_t *tx(int k) {
-    static const wchar_t *L_[] = { L"fr", L"en", L"it", L"es", L"de", L"pt", L"nl", L"da" };
-    for (int i = 0; i < 8; i++) if (g_lv == L_[i]) return TXT[i][k];
+    static const wchar_t *L_[] = { L"fr", L"en", L"it", L"es", L"de", L"pt", L"nl", L"da", L"sv", L"pl" };
+    for (int i = 0; i < 10; i++) if (g_lv == L_[i]) return TXT[i][k];
     return TXT[1][k];                                            // autre langue : l'anglais (repli du launcher)
 }
 struct Page { HBITMAP bmp = 0; int w = 0, h = 0; };

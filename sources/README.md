@@ -10,6 +10,8 @@
 - [Português](../docs/pt/fontes.md)
 - [Nederlands](../docs/nl/broncode.md)
 - [Dansk](../docs/da/kildekode.md)
+- [Svenska](../docs/sv/kallkod.md)
+- [Polski](../docs/pl/zrodla.md)
 
 ## Git
 

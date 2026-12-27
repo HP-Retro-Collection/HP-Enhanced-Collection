@@ -3,19 +3,19 @@
 <h1 align="center">HP Enhanced Collection</h1>
 <p align="center"><b>En uofficiel samling af alle Harry Potter-spil på alle platforme</b></p>
 
-<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.nl.md">Nederlands</a> · <b>Dansk</b></p>
+<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.nl.md">Nederlands</a> · <b>Dansk</b> · <a href="README.sv.md">Svenska</a> · <a href="README.pl.md">Polski</a></p>
 
-**Installer, tilslut, spil.** Ét Windows-program ordner, kontrollerer og starter alle de videospil fra serien, som du ejer: **14 platforme**, **op til 85 titler**, fra 2001 til 2013, i høj opløsning, **på otte sprog** og uden noget at indstille.
+**Installer, tilslut, spil.** Ét Windows-program ordner, kontrollerer og starter alle de videospil fra serien, som du ejer: **14 platforme**, **op til 85 titler**, fra 2001 til 2013, i høj opløsning, **på ti sprog** og uden noget at indstille.
 
 > **Dette projekt indeholder ingen spil, ingen BIOS og ingen diske.** Det giver liv til den samling, du allerede ejer. Det er gratis, lavet af fans og uden forbindelse til rettighedshaverne.
 
 ![Launcherens brugerflade](images/interface_da.jpg)
 
-## Fuldt ud på otte sprog
+## Fuldt ud på ti sprog
 
-**Fransk, engelsk, italiensk, spansk, tysk, portugisisk, nederlandsk og dansk.** Brugerfladen, guiderne, spillenes sider, fejlmeddelelserne og rulleteksterne er oversat. Launcheren åbner direkte på dit Windows' sprog, og spillene følger med: hvert spil starter på dit sprog, når det tilbyder det.
+**Fransk, engelsk, italiensk, spansk, tysk, portugisisk, nederlandsk, dansk, svensk og polsk.** Brugerfladen, guiderne, spillenes sider, fejlmeddelelserne og rulleteksterne er oversat. Launcheren åbner direkte på dit Windows' sprog, og spillene følger med: hvert spil starter på dit sprog, når det tilbyder det.
 
-![Fuldt ud på otte sprog](images/langue_da.jpg)
+![Fuldt ud på ti sprog](images/langue_da.jpg)
 
 ## Installer, tilslut, spil
 
@@ -164,7 +164,7 @@ Du finder altså hele koden til den frie software, vi har ændret (GooseStation,
 >
 > Alt det hjælper os med hurtigere at finde årsagen og derefter udgive en rettelse. **Tak!**
 
-En formular viser vej, med otte sprog at vælge imellem. Vedhæft aldrig spil eller BIOS, og kontrollér, at dine skærmbilleder hverken viser dit navn eller dine personlige mapper.
+En formular viser vej, med ti sprog at vælge imellem. Vedhæft aldrig spil eller BIOS, og kontrollér, at dine skærmbilleder hverken viser dit navn eller dine personlige mapper.
 
 Til et spørgsmål, en idé eller bare lysten til en snak er der [diskussionsområdet](../../discussions): alle sprog er velkomne.
 

@@ -1,6 +1,6 @@
 # Technische documentatie
 
-[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md) · **Nederlands** · [Dansk](../../docs/da/teknik.md)
+[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md) · **Nederlands** · [Dansk](../../docs/da/teknik.md) · [Svenska](../../docs/sv/teknik.md) · [Polski](../../docs/pl/technika.md)
 
 [← HP Enhanced Collection](../../README.nl.md)
 
@@ -122,7 +122,7 @@ Shockwave en QuickTime dienen alleen voor het pc-gedeelte van de bonus-dvd's. Ze
 
 Accio herkent het spel aan zijn inhoud, nooit aan de bestandsnaam, en vergelijkt daarna de vingerafdruk met de databases Redump, No-Intro, JARchive of GOG. Een consolekopie die daar niet in staat, kan worden geaccepteerd; ze wordt dan als niet gecertificeerd aangemerkt.
 
-Een pc-spel dat niet in deze databases staat, wordt herkend aan de bestanden die al zijn edities gemeen hebben: kaarten, muziek, texturen, decors. Accio zegt dan of het geauthenticeerd is, als al deze bestanden origineel zijn, of gewijzigd. De talen worden van de schijf zelf gelezen: Spaans, Italiaans, Portugees, Engels, Frans, Duits, Nederlands of Deens, afhankelijk van de editie. De talen die de launcher niet spreekt (Pools, Zweeds, Koreaans…) worden ook gelezen: een editie die geen andere taal heeft, start in de hare.
+Een pc-spel dat niet in deze databases staat, wordt herkend aan de bestanden die al zijn edities gemeen hebben: kaarten, muziek, texturen, decors. Accio zegt dan of het geauthenticeerd is, als al deze bestanden origineel zijn, of gewijzigd. De talen worden van de schijf zelf gelezen: Spaans, Italiaans, Portugees, Engels, Frans, Duits, Nederlands, Deens, Zweeds of Pools, afhankelijk van de editie. De talen die de launcher niet spreekt (Russisch, Tsjechisch, Koreaans…) worden ook gelezen: een editie die geen andere taal heeft, start in de hare.
 
 ## Mods en texturepacks
 

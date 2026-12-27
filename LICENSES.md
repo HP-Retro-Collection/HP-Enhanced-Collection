@@ -25,3 +25,7 @@
 **Nederlands** — Elke map in `sources` behoudt de licentie van het oorspronkelijke programma; onze wijzigingen worden onder diezelfde licentie gepubliceerd, en onze eigen hulpprogramma's onder GPL v2 of later. De teksten van deze repository mogen met bronvermelding worden geciteerd. De launcher is gratis; zijn code wordt voorlopig niet gepubliceerd.
 
 **Dansk** — Hver mappe i `sources` beholder det oprindelige programs licens; vores ændringer udgives under samme licens, og vores egne værktøjer under GPL v2 eller nyere. Teksterne i dette repository må citeres med kildeangivelse. Launcheren er gratis; dens kode udgives ikke indtil videre.
+
+**Svenska** — Varje mapp i `sources` behåller originalprogrammets licens; våra ändringar publiceras under samma licens, och våra egna verktyg under GPL v2 eller senare. Texterna i det här projektet får citeras om källan anges. Launchern är gratis; dess kod publiceras inte tills vidare.
+
+**Polski** — Każdy folder w `sources` zachowuje licencję oryginalnego programu; nasze zmiany są publikowane na tej samej licencji, a nasze własne narzędzia na licencji GPL v2 lub nowszej. Teksty z tego repozytorium można cytować z podaniem źródła. Launcher jest darmowy; jego kod na razie nie jest publikowany.

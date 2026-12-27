@@ -1,0 +1,99 @@
+name: "Polski — Zgłoś problem"
+description: "Gra lub launcher nie działa zgodnie z oczekiwaniami"
+labels: ["pl"]
+body:
+  - type: markdown
+    attributes:
+      value: "Dziękujemy za pomoc! Opisz tylko jeden problem w zgłoszeniu."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Moduł, który nie działał"
+      options:
+        - "— Wybierz —"
+        - "Accio (instalacja gry, moda lub pakietu)"
+        - "Depulso (odinstalowanie)"
+        - "Agent DVD (płyta odczytywana przez inny komputer)"
+        - "Konkretna gra"
+        - "Konkretna platforma"
+        - "Kontrolery i akcesoria"
+        - "Instalacja lub pierwsze uruchomienie launchera"
+        - "Inne"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Gra, której dotyczy problem (jeśli jest)"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Platforma"
+      options:
+        - "— Wybierz —"
+        - "Sam launcher"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Wersja launchera"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Wersja systemu Windows"
+      options:
+        - "— Wybierz —"
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "Twój komputer: procesor, karta graficzna, pamięć"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Ustawienia zmienione w launcherze"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Co się dzieje"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "Co działo się tuż przedtem"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Zrzut ekranu i ewentualny komunikat o błędzie"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Przed wysłaniem"
+      options:
+        - label: "Nie dołączam żadnej gry, BIOS-u ani linków do ich pobrania."
+          required: true
+        - label: "Moja wiadomość i zrzuty ekranu są sprawdzone: nie widać na nich mojego nazwiska ani moich osobistych folderów."
+          required: true

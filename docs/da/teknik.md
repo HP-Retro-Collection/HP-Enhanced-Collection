@@ -1,6 +1,6 @@
 # Teknisk dokumentation
 
-[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md) · [Nederlands](../../docs/nl/technisch.md) · **Dansk**
+[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md) · [Nederlands](../../docs/nl/technisch.md) · **Dansk** · [Svenska](../../docs/sv/teknik.md) · [Polski](../../docs/pl/technika.md)
 
 [← HP Enhanced Collection](../../README.da.md)
 
@@ -122,7 +122,7 @@ Shockwave og QuickTime bruges kun til pc-delen af bonus-dvd'erne. De pakkes ud i
 
 Accio genkender spillet på dets indhold, aldrig på filnavnet, og sammenligner derefter dets fingeraftryk med databaserne Redump, No-Intro, JARchive eller GOG. En konsolkopi, der ikke findes i dem, kan godt accepteres; den mærkes så som ikke certificeret.
 
-Et pc-spil, der ikke findes i databaserne, genkendes på de filer, som alle dets udgaver har til fælles: baner, musik, teksturer, kulisser. Accio siger så, om det er bekræftet ægte, når alle disse filer er originale, eller ændret. Sprogene læses på selve disken: spansk, italiensk, portugisisk, engelsk, fransk, tysk, nederlandsk eller dansk, afhængigt af udgaven. De sprog, launcheren ikke taler (polsk, svensk, koreansk…), læses også: en udgave, der ikke har andre, starter på sit eget.
+Et pc-spil, der ikke findes i databaserne, genkendes på de filer, som alle dets udgaver har til fælles: baner, musik, teksturer, kulisser. Accio siger så, om det er bekræftet ægte, når alle disse filer er originale, eller ændret. Sprogene læses på selve disken: spansk, italiensk, portugisisk, engelsk, fransk, tysk, nederlandsk, dansk, svensk eller polsk, afhængigt af udgaven. De sprog, launcheren ikke taler (russisk, tjekkisk, koreansk…), læses også: en udgave, der ikke har andre, starter på sit eget.
 
 ## Mods og teksturpakker
 

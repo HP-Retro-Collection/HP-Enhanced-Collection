@@ -1,0 +1,99 @@
+name: "Svenska — Rapportera ett problem"
+description: "Ett spel eller launchern beter sig inte som väntat"
+labels: ["sv"]
+body:
+  - type: markdown
+    attributes:
+      value: "Tack för hjälpen! Beskriv bara ett problem per rapport."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Modul som inte fungerade"
+      options:
+        - "— Välj —"
+        - "Accio (installation av ett spel, en mod eller ett paket)"
+        - "Depulso (avinstallation)"
+        - "Dvd-agent (skiva som läses av en annan dator)"
+        - "Ett visst spel"
+        - "En viss plattform"
+        - "Handkontroller och tillbehör"
+        - "Installation eller första start av launchern"
+        - "Annat"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Berört spel, om det finns något"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Plattform"
+      options:
+        - "— Välj —"
+        - "Själva launchern"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Launcherns version"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Windows-version"
+      options:
+        - "— Välj —"
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "Din dator: processor, grafikkort, minne"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Ändrade inställningar i launchern"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Vad som händer"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "Vad du gjorde precis innan"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Skärmbild och eventuellt felmeddelande"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Innan du skickar"
+      options:
+        - label: "Jag bifogar varken spel, BIOS eller länkar för att ladda ner dem."
+          required: true
+        - label: "Jag har gått igenom mitt meddelande och mina skärmbilder: de visar varken mitt namn eller mina personliga mappar."
+          required: true
