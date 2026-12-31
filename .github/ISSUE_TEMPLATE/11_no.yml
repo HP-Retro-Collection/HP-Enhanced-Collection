@@ -1,0 +1,99 @@
+name: "Norsk — Meld fra om et problem"
+description: "Et spill eller launcheren oppfører seg ikke som ventet"
+labels: ["no"]
+body:
+  - type: markdown
+    attributes:
+      value: "Takk for hjelpen! Beskriv bare ett problem per melding."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Modul som ikke virket"
+      options:
+        - "— Velg —"
+        - "Apporto (installasjon av et spill, en mod eller en pakke)"
+        - "Vikframio (avinstallasjon)"
+        - "DVD-agent (plate som leses av en annen PC)"
+        - "Et bestemt spill"
+        - "En bestemt plattform"
+        - "Håndkontroller og tilbehør"
+        - "Installasjon eller første oppstart av launcheren"
+        - "Annet"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Hvilket spill det gjelder, hvis det gjelder et spill"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Plattform"
+      options:
+        - "— Velg —"
+        - "Selve launcheren"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Launcherens versjon"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Windows-versjon"
+      options:
+        - "— Velg —"
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "PC-en din: prosessor, skjermkort, minne"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Endrede innstillinger i launcheren"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Hva som skjer"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "Hva du gjorde rett før"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Skjermbilde og eventuell feilmelding"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Før du sender"
+      options:
+        - label: "Jeg legger ikke ved spill, BIOS eller lenker til å laste dem ned."
+          required: true
+        - label: "Jeg har lest gjennom meldingen og sett over skjermbildene mine: De viser verken navnet mitt eller de personlige mappene mine."
+          required: true

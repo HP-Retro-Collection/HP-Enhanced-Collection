@@ -1,6 +1,6 @@
 # Teknisk dokumentation
 
-[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md) · [Nederlands](../../docs/nl/technisch.md) · [Dansk](../../docs/da/teknik.md) · **Svenska** · [Polski](../../docs/pl/technika.md)
+[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md) · [Nederlands](../../docs/nl/technisch.md) · [Dansk](../../docs/da/teknik.md) · **Svenska** · [Polski](../../docs/pl/technika.md) · [Norsk](../../docs/no/teknikk.md) · [Русский](../../docs/ru/tehnika.md)
 
 [← HP Enhanced Collection](../../README.sv.md)
 
@@ -122,7 +122,7 @@ Shockwave och QuickTime används bara till bonus-dvd:ernas PC-del. De packas upp
 
 Accio känner igen spelet på dess innehåll, aldrig på filnamnet, och jämför sedan kontrollsumman med databaserna Redump, No-Intro, JARchive eller GOG. En konsolkopia som inte finns i databaserna kan godtas; den visas då som ej certifierad.
 
-Ett PC-spel som inte finns i databaserna känns igen på de filer som alla dess utgåvor har gemensamt: banor, musik, texturer, miljöer. Accio anger då om det är bekräftat äkta, när alla dessa filer är original, eller ändrat. Språken läses på själva skivan: spanska, italienska, portugisiska, engelska, franska, tyska, nederländska, danska, svenska eller polska, beroende på utgåva. Även de språk som launchern inte talar (ryska, tjeckiska, koreanska…) läses: en utgåva som inte har något annat språk startar på sitt eget.
+Ett PC-spel som inte finns i databaserna känns igen på de filer som alla dess utgåvor har gemensamt: banor, musik, texturer, miljöer. Accio anger då om det är bekräftat äkta, när alla dessa filer är original, eller ändrat. Språken läses på själva skivan: spanska, italienska, portugisiska, engelska, franska, tyska, nederländska, danska, svenska, polska, norska eller ryska, beroende på utgåva. Även de språk som launchern inte talar (tjeckiska, ungerska, koreanska…) läses: en utgåva som inte har något annat språk startar på sitt eget.
 
 ## Moddar och texturpaket
 

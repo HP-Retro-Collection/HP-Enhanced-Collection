@@ -3,19 +3,19 @@
 <h1 align="center">HP Enhanced Collection</h1>
 <p align="center"><b>En inofficiell samling av alla Harry Potter-spel, oavsett plattform</b></p>
 
-<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.nl.md">Nederlands</a> · <a href="README.da.md">Dansk</a> · <b>Svenska</b> · <a href="README.pl.md">Polski</a></p>
+<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.nl.md">Nederlands</a> · <a href="README.da.md">Dansk</a> · <b>Svenska</b> · <a href="README.pl.md">Polski</a> · <a href="README.no.md">Norsk</a> · <a href="README.ru.md">Русский</a></p>
 
-**Installera, anslut, spela.** Ett enda Windows-program ordnar, kontrollerar och startar alla videospel i serien som du äger: **14 plattformar**, **upp till 85 titlar**, från 2001 till 2013, i hög upplösning, **på tio språk** och utan något att ställa in.
+**Installera, anslut, spela.** Ett enda Windows-program ordnar, kontrollerar och startar alla videospel i serien som du äger: **14 plattformar**, **upp till 85 titlar**, från 2001 till 2013, i hög upplösning, **på tolv språk** och utan något att ställa in.
 
 > **Projektet innehåller inga spel, inget BIOS och inga skivor.** Det ger liv åt den samling du redan äger. Det är gratis, gjort av fans och har ingen koppling till rättighetsinnehavarna.
 
 ![Launcherns gränssnitt](images/interface_sv.jpg)
 
-## Helt och hållet på tio språk
+## Helt och hållet på tolv språk
 
-**Franska, engelska, italienska, spanska, tyska, portugisiska, nederländska, danska, svenska och polska.** Gränssnittet, guiderna, spelsidorna, felmeddelandena och eftertexterna är översatta. Launchern öppnas direkt på samma språk som ditt Windows, och spelen följer med: varje spel startar på ditt språk när det erbjuder det.
+**Franska, engelska, italienska, spanska, tyska, portugisiska, nederländska, danska, svenska, polska, norska och ryska.** Gränssnittet, guiderna, spelsidorna, felmeddelandena och eftertexterna är översatta. Launchern öppnas direkt på samma språk som ditt Windows, och spelen följer med: varje spel startar på ditt språk när det erbjuder det.
 
-![Helt och hållet på tio språk](images/langue_sv.jpg)
+![Helt och hållet på tolv språk](images/langue_sv.jpg)
 
 ## Installera, anslut, spela
 
@@ -164,7 +164,7 @@ Här finns alltså den fullständiga koden till de fria program som vi har ändr
 >
 > Allt detta hjälper oss att snabbare hitta orsaken och sedan publicera en rättelse. **Tack!**
 
-Ett formulär visar vägen, på tio språk att välja mellan. Bifoga aldrig något spel eller BIOS, och kontrollera att dina skärmbilder varken visar ditt namn eller dina personliga mappar.
+Ett formulär visar vägen, på tolv språk att välja mellan. Bifoga aldrig något spel eller BIOS, och kontrollera att dina skärmbilder varken visar ditt namn eller dina personliga mappar.
 
 Har du en fråga, en idé eller bara lust att prata är [diskussionsforumet](../../discussions) rätt plats: alla språk är välkomna där.
 

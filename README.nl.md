@@ -3,19 +3,19 @@
 <h1 align="center">HP Enhanced Collection</h1>
 <p align="center"><b>Een onofficiële verzameling van alle Harry Potter-spellen, op alle platforms</b></p>
 
-<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <b>Nederlands</b> · <a href="README.da.md">Dansk</a> · <a href="README.sv.md">Svenska</a> · <a href="README.pl.md">Polski</a></p>
+<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <b>Nederlands</b> · <a href="README.da.md">Dansk</a> · <a href="README.sv.md">Svenska</a> · <a href="README.pl.md">Polski</a> · <a href="README.no.md">Norsk</a> · <a href="README.ru.md">Русский</a></p>
 
-**Installeren, aansluiten, spelen.** Eén Windows-programma ordent, controleert en start alle videospellen uit de reeks die u bezit: **14 platforms**, **tot 85 titels**, van 2001 tot 2013, in hoge resolutie, **in tien talen** en zonder iets in te stellen.
+**Installeren, aansluiten, spelen.** Eén Windows-programma ordent, controleert en start alle videospellen uit de reeks die u bezit: **14 platforms**, **tot 85 titels**, van 2001 tot 2013, in hoge resolutie, **in twaalf talen** en zonder iets in te stellen.
 
 > **Dit project bevat geen enkel spel, geen enkele BIOS en geen enkele schijf.** Het laat de collectie leven die u al bezit. Het is gratis, gemaakt door fans en heeft geen band met de rechthebbenden.
 
 ![De interface van de launcher](images/interface_nl.jpg)
 
-## Volledig in tien talen
+## Volledig in twaalf talen
 
-**Frans, Engels, Italiaans, Spaans, Duits, Portugees, Nederlands, Deens, Zweeds en Pools.** De interface, de wizards, de spelfiches, de foutmeldingen en de aftiteling zijn vertaald. De launcher opent meteen in de taal van uw Windows, en de spellen volgen: elk spel start in uw taal als het die aanbiedt.
+**Frans, Engels, Italiaans, Spaans, Duits, Portugees, Nederlands, Deens, Zweeds, Pools, Noors en Russisch.** De interface, de wizards, de spelfiches, de foutmeldingen en de aftiteling zijn vertaald. De launcher opent meteen in de taal van uw Windows, en de spellen volgen: elk spel start in uw taal als het die aanbiedt.
 
-![Volledig in tien talen](images/langue_nl.jpg)
+![Volledig in twaalf talen](images/langue_nl.jpg)
 
 ## Installeren, aansluiten, spelen
 
@@ -164,7 +164,7 @@ U vindt hier dus de volledige code van de vrije software die wij hebben aangepas
 >
 > Dat alles helpt ons om de oorzaak sneller te vinden en daarna een verbetering uit te brengen. **Bedankt!**
 
-Een formulier begeleidt u, met keuze uit tien talen. Voeg nooit een spel of een BIOS toe, en controleer of uw schermafbeeldingen noch uw naam, noch uw persoonlijke mappen tonen.
+Een formulier begeleidt u, met keuze uit twaalf talen. Voeg nooit een spel of een BIOS toe, en controleer of uw schermafbeeldingen noch uw naam, noch uw persoonlijke mappen tonen.
 
 Voor een vraag, een idee of gewoon zin om te praten is er de [discussieruimte](../../discussions): alle talen zijn er welkom.
 

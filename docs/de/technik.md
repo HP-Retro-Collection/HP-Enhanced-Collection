@@ -1,6 +1,6 @@
 # Technische Dokumentation
 
-[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · **Deutsch** · [Português](../../docs/pt/tecnica.md) · [Nederlands](../../docs/nl/technisch.md) · [Dansk](../../docs/da/teknik.md) · [Svenska](../../docs/sv/teknik.md) · [Polski](../../docs/pl/technika.md)
+[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · **Deutsch** · [Português](../../docs/pt/tecnica.md) · [Nederlands](../../docs/nl/technisch.md) · [Dansk](../../docs/da/teknik.md) · [Svenska](../../docs/sv/teknik.md) · [Polski](../../docs/pl/technika.md) · [Norsk](../../docs/no/teknikk.md) · [Русский](../../docs/ru/tehnika.md)
 
 [← HP Enhanced Collection](../../README.de.md)
 
@@ -122,7 +122,7 @@ Shockwave und QuickTime dienen nur den PC-Inhalten der Bonus-DVDs. Sie werden in
 
 Accio erkennt ein Spiel an seinem Inhalt, nie am Dateinamen, und vergleicht dann seine Prüfsumme mit den Datenbanken Redump, No-Intro, JARchive oder GOG. Eine Konsolenkopie, die dort fehlt, kann angenommen werden; sie wird dann als nicht zertifiziert gekennzeichnet.
 
-Ein PC-Spiel, das dort fehlt, wird an den Dateien erkannt, die alle seine Ausgaben gemeinsam haben: Karten, Musik, Texturen, Kulissen. Accio gibt dann an, ob es bestätigt ist, wenn alle diese Dateien die Originale sind, oder geändert. Die Sprachen werden von der Disc selbst gelesen: Spanisch, Italienisch, Portugiesisch, Englisch, Französisch, Deutsch, Niederländisch, Dänisch, Schwedisch oder Polnisch, je nach Ausgabe. Auch Sprachen, die der Launcher nicht spricht (Russisch, Tschechisch, Koreanisch…), werden gelesen: Eine Ausgabe, die keine andere hat, startet in ihrer eigenen.
+Ein PC-Spiel, das dort fehlt, wird an den Dateien erkannt, die alle seine Ausgaben gemeinsam haben: Karten, Musik, Texturen, Kulissen. Accio gibt dann an, ob es bestätigt ist, wenn alle diese Dateien die Originale sind, oder geändert. Die Sprachen werden von der Disc selbst gelesen: Spanisch, Italienisch, Portugiesisch, Englisch, Französisch, Deutsch, Niederländisch, Dänisch, Schwedisch, Polnisch, Norwegisch oder Russisch, je nach Ausgabe. Auch Sprachen, die der Launcher nicht spricht (Tschechisch, Ungarisch, Koreanisch…), werden gelesen: Eine Ausgabe, die keine andere hat, startet in ihrer eigenen.
 
 ## Mods und Texturpakete
 

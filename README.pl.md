@@ -3,19 +3,19 @@
 <h1 align="center">HP Enhanced Collection</h1>
 <p align="center"><b>Nieoficjalna kolekcja wszystkich gier o Harrym Potterze, na każdą platformę</b></p>
 
-<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.nl.md">Nederlands</a> · <a href="README.da.md">Dansk</a> · <a href="README.sv.md">Svenska</a> · <b>Polski</b></p>
+<p align="center"><a href="README.md">Français</a> · <a href="README.en.md">English</a> · <a href="README.it.md">Italiano</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.nl.md">Nederlands</a> · <a href="README.da.md">Dansk</a> · <a href="README.sv.md">Svenska</a> · <b>Polski</b> · <a href="README.no.md">Norsk</a> · <a href="README.ru.md">Русский</a></p>
 
-**Zainstaluj, podłącz, graj.** Jeden program dla systemu Windows porządkuje, sprawdza i uruchamia wszystkie gry wideo z serii, które posiadasz: **14 platform**, **do 85 tytułów**, od 2001 do 2013 roku, w wysokiej rozdzielczości, **w dziesięciu językach** i bez żadnego ustawiania.
+**Zainstaluj, podłącz, graj.** Jeden program dla systemu Windows porządkuje, sprawdza i uruchamia wszystkie gry wideo z serii, które posiadasz: **14 platform**, **do 85 tytułów**, od 2001 do 2013 roku, w wysokiej rozdzielczości, **w dwunastu językach** i bez żadnego ustawiania.
 
 > **Ten projekt nie zawiera żadnej gry, żadnego BIOS-u ani żadnej płyty.** Ożywia kolekcję, którą już posiadasz. Jest darmowy, stworzony przez fanów i niezwiązany z właścicielami praw.
 
 ![Interfejs launchera](images/interface_pl.jpg)
 
-## W całości w dziesięciu językach
+## W całości w dwunastu językach
 
-**Francuski, angielski, włoski, hiszpański, niemiecki, portugalski, niderlandzki, duński, szwedzki i polski.** Interfejs, kreatory, strony gier, komunikaty o błędach i napisy końcowe są przetłumaczone. Launcher otwiera się od razu w języku Twojego systemu Windows, a gry idą w jego ślady: każda uruchamia się w Twoim języku, jeśli go oferuje.
+**Francuski, angielski, włoski, hiszpański, niemiecki, portugalski, niderlandzki, duński, szwedzki, polski, norweski i rosyjski.** Interfejs, kreatory, strony gier, komunikaty o błędach i napisy końcowe są przetłumaczone. Launcher otwiera się od razu w języku Twojego systemu Windows, a gry idą w jego ślady: każda uruchamia się w Twoim języku, jeśli go oferuje.
 
-![W całości w dziesięciu językach](images/langue_pl.jpg)
+![W całości w dwunastu językach](images/langue_pl.jpg)
 
 ## Zainstaluj, podłącz, graj
 
@@ -164,7 +164,7 @@ Znajdziesz tu więc pełny kod wolnych programów, które zmodyfikowaliśmy (Goo
 >
 > Wszystko to pomoże nam sprawniej znaleźć przyczynę, a potem opublikować poprawkę. **Dziękujemy!**
 
-Formularz poprowadzi Cię w jednym z dziesięciu języków do wyboru. Nigdy nie dołączaj gry ani BIOS-u i sprawdź, czy na Twoich zrzutach nie widać Twojego nazwiska ani osobistych folderów.
+Formularz poprowadzi Cię w jednym z dwunastu języków do wyboru. Nigdy nie dołączaj gry ani BIOS-u i sprawdź, czy na Twoich zrzutach nie widać Twojego nazwiska ani osobistych folderów.
 
 Jeśli masz pytanie, pomysł albo po prostu chcesz porozmawiać, wybierz [forum dyskusyjne](../../discussions): wszystkie języki są tam mile widziane.
 

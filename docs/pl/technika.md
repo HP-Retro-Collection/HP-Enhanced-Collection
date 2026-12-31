@@ -1,6 +1,6 @@
 # Dokumentacja techniczna
 
-[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md) · [Nederlands](../../docs/nl/technisch.md) · [Dansk](../../docs/da/teknik.md) · [Svenska](../../docs/sv/teknik.md) · **Polski**
+[Français](../../docs/fr/technique.md) · [English](../../docs/en/technical.md) · [Italiano](../../docs/it/tecnica.md) · [Español](../../docs/es/tecnica.md) · [Deutsch](../../docs/de/technik.md) · [Português](../../docs/pt/tecnica.md) · [Nederlands](../../docs/nl/technisch.md) · [Dansk](../../docs/da/teknik.md) · [Svenska](../../docs/sv/teknik.md) · **Polski** · [Norsk](../../docs/no/teknikk.md) · [Русский](../../docs/ru/tehnika.md)
 
 [← HP Enhanced Collection](../../README.pl.md)
 
@@ -122,7 +122,7 @@ Shockwave i QuickTime służą wyłącznie do części na PC płyt DVD z dodatka
 
 Accio rozpoznaje grę po jej zawartości, nigdy po nazwie pliku, a następnie porównuje jej sumę kontrolną z bazami Redump, No-Intro, JARchive lub GOG. Kopia konsolowa, której nie ma w tych bazach, może zostać przyjęta; jest wtedy oznaczana jako niecertyfikowana.
 
-Gra na PC, której nie ma w tych bazach, jest rozpoznawana po plikach wspólnych dla wszystkich jej wydań: mapach, muzyce, teksturach, otoczeniu. Accio podaje wtedy, czy jej autentyczność jest potwierdzona, gdy wszystkie te pliki są oryginalne, czy też jest zmodyfikowana. Języki są odczytywane z samej płyty: hiszpański, włoski, portugalski, angielski, francuski, niemiecki, niderlandzki, duński, szwedzki lub polski, zależnie od wydania. Odczytywane są również te, których launcher nie zna (rosyjski, czeski, koreański…): wydanie, które nie ma innego języka, uruchamia się we własnym.
+Gra na PC, której nie ma w tych bazach, jest rozpoznawana po plikach wspólnych dla wszystkich jej wydań: mapach, muzyce, teksturach, otoczeniu. Accio podaje wtedy, czy jej autentyczność jest potwierdzona, gdy wszystkie te pliki są oryginalne, czy też jest zmodyfikowana. Języki są odczytywane z samej płyty: hiszpański, włoski, portugalski, angielski, francuski, niemiecki, niderlandzki, duński, szwedzki, polski, norweski lub rosyjski, zależnie od wydania. Odczytywane są również te, których launcher nie zna (czeski, węgierski, koreański…): wydanie, które nie ma innego języka, uruchamia się we własnym.
 
 ## Mody i pakiety tekstur
 

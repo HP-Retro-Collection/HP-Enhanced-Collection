@@ -57,10 +57,14 @@ static const wchar_t *TXT[][9] = {
     /* sv */ { L"Skriv ut", L"Stäng", L"Förbereder dokumentet…", L"%d sida", L"%d sidor", L"Dokumentet kan inte läsas",
                L"Sparat på skrivbordet: %s", L"Kunde inte spara på skrivbordet", L"För utskrift — " },
     /* pl */ { L"Drukuj", L"Zamknij", L"Przygotowywanie dokumentu…", L"Strony: %d", L"Strony: %d", L"Nieczytelny dokument",
-               L"Zapisano na pulpicie: %s", L"Nie udało się zapisać na pulpicie", L"Do druku — " } };
+               L"Zapisano na pulpicie: %s", L"Nie udało się zapisać na pulpicie", L"Do druku — " },
+    /* no */ { L"Skriv ut", L"Lukk", L"Klargjør dokumentet…", L"%d side", L"%d sider", L"Dokumentet kan ikke leses",
+               L"Lagret på skrivebordet: %s", L"Kunne ikke lagre på skrivebordet", L"Til utskrift — " },
+    /* ru */ { L"Печать", L"Закрыть", L"Подготовка документа…", L"Страниц: %d", L"Страниц: %d", L"Документ не читается",
+               L"Сохранено на рабочем столе: %s", L"Не удалось сохранить на рабочем столе", L"Для печати — " } };
 static const wchar_t *tx(int k) {
-    static const wchar_t *L_[] = { L"fr", L"en", L"it", L"es", L"de", L"pt", L"nl", L"da", L"sv", L"pl" };
-    for (int i = 0; i < 10; i++) if (g_lv == L_[i]) return TXT[i][k];
+    static const wchar_t *L_[] = { L"fr", L"en", L"it", L"es", L"de", L"pt", L"nl", L"da", L"sv", L"pl", L"no", L"ru" };
+    for (int i = 0; i < 12; i++) if (g_lv == L_[i]) return TXT[i][k];
     return TXT[1][k];                                            // autre langue : l'anglais (repli du launcher)
 }
 struct Page { HBITMAP bmp = 0; int w = 0, h = 0; };

@@ -29,3 +29,7 @@
 **Svenska** — Varje mapp i `sources` behåller originalprogrammets licens; våra ändringar publiceras under samma licens, och våra egna verktyg under GPL v2 eller senare. Texterna i det här projektet får citeras om källan anges. Launchern är gratis; dess kod publiceras inte tills vidare.
 
 **Polski** — Każdy folder w `sources` zachowuje licencję oryginalnego programu; nasze zmiany są publikowane na tej samej licencji, a nasze własne narzędzia na licencji GPL v2 lub nowszej. Teksty z tego repozytorium można cytować z podaniem źródła. Launcher jest darmowy; jego kod na razie nie jest publikowany.
+
+**Norsk** — Hver mappe i `sources` beholder lisensen til originalprogrammet; endringene våre publiseres under den samme lisensen, og våre egne verktøy under GPL v2 eller nyere. Tekstene i dette prosjektet kan siteres når kilden oppgis. Launcheren er gratis; koden til den publiseres ikke inntil videre.
+
+**Русский** — Каждая папка в `sources` сохраняет лицензию исходной программы; наши изменения опубликованы под той же лицензией, а наши собственные инструменты — под GPL v2 или новее. Тексты этого репозитория можно цитировать с указанием источника. Лаунчер бесплатный; его исходный код пока не публикуется.

@@ -12,6 +12,8 @@
 - [Dansk](../docs/da/kildekode.md)
 - [Svenska](../docs/sv/kallkod.md)
 - [Polski](../docs/pl/zrodla.md)
+- [Norsk](../docs/no/kildekode.md)
+- [Русский](../docs/ru/ishodniki.md)
 
 ## Git
 

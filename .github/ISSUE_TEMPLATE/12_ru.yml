@@ -1,0 +1,99 @@
+name: "Русский — Сообщить о проблеме"
+description: "Игра или лаунчер работает не так, как ожидалось"
+labels: ["ru"]
+body:
+  - type: markdown
+    attributes:
+      value: "Спасибо за помощь! Описывайте в каждом сообщении только одну проблему."
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Модуль, который не работал"
+      options:
+        - "— Выберите —"
+        - "Акцио (установка игры, мода или набора)"
+        - "Депульсо (удаление)"
+        - "Агент DVD (диск читает другой компьютер)"
+        - "Определенная игра"
+        - "Определенная платформа"
+        - "Геймпады и аксессуары"
+        - "Установка или первый запуск лаунчера"
+        - "Другое"
+    validations:
+      required: true
+  - type: input
+    id: jeu
+    attributes:
+      label: "Игра, с которой возникла проблема (если есть)"
+  - type: dropdown
+    id: plateforme
+    attributes:
+      label: "Платформа"
+      options:
+        - "— Выберите —"
+        - "Сам лаунчер"
+        - "PC (Windows)"
+        - "PlayStation 1"
+        - "PlayStation 2"
+        - "PlayStation 3"
+        - "PSP"
+        - "Xbox"
+        - "Xbox 360"
+        - "GameCube"
+        - "Wii"
+        - "Game Boy Color"
+        - "Game Boy Advance"
+        - "DS"
+        - "Mobile (Java)"
+        - "DVD"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Версия лаунчера"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: "Версия Windows"
+      options:
+        - "— Выберите —"
+        - "Windows 11"
+        - "Windows 10"
+    validations:
+      required: true
+  - type: input
+    id: materiel
+    attributes:
+      label: "Ваш компьютер: процессор, видеокарта, память"
+  - type: textarea
+    id: reglages
+    attributes:
+      label: "Измененные настройки лаунчера"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Что происходит"
+    validations:
+      required: true
+  - type: textarea
+    id: avant
+    attributes:
+      label: "Что вы делали непосредственно перед этим"
+    validations:
+      required: true
+  - type: textarea
+    id: captures
+    attributes:
+      label: "Снимок экрана и сообщение об ошибке, если оно было"
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Перед отправкой"
+      options:
+        - label: "Я не прикладываю ни игр, ни BIOS, ни ссылок для их скачивания."
+          required: true
+        - label: "Мое сообщение и снимки экрана проверены: на них не видно ни моего имени, ни моих личных папок."
+          required: true
